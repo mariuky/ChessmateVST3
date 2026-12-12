@@ -88,7 +88,8 @@ private:
     HelpOverlay helpOverlay;
 
     juce::Label keyHeading, tempoHeading, optionsHeading;
-    juce::TextButton flipButton { "Flip sides" }, splitButton { "Split pieces into MIDI tracks" };
+    juce::ComboBox mappingBox;
+    juce::TextButton splitButton { "Split pieces into MIDI tracks" };
     juce::ComboBox rootBox, modeBox;
     juce::TextButton downOctave { "-12" }, downSemi { "-1 st" }, upSemi { "+1 st" }, upOctave { "+12" };
     juce::Label rangeLabel;
@@ -100,8 +101,8 @@ private:
     DragMidiComponent dragMidi;
 
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-    std::unique_ptr<ComboAttachment> modeAttachment, speedAttachment, startAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tripletAttachment, flipAttachment, splitAttachment;
+    std::unique_ptr<ComboAttachment> modeAttachment, speedAttachment, startAttachment, mappingAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tripletAttachment, splitAttachment;
     juce::TooltipWindow tooltipWindow { this, 500 };
 
     std::unique_ptr<juce::FileChooser> chooser;
@@ -110,8 +111,7 @@ private:
     std::shared_ptr<const chess::Game> game;
     int shownVersion = -1;
     int shownPly = -1;
-    int shownTranspose = 1000;
-    int shownNotesStamp = -1;
+    int shownTranspose = std::numeric_limits<int>::min();
     int debounceTicks = 0;
     bool settingTextProgrammatically = false;
 

@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Chess/ChessGame.h"
+#include "Mappings.h"
 
 class ChessmateAudioProcessor : public juce::AudioProcessor
 {
@@ -87,7 +88,14 @@ public:
 
     int getTranspose() const noexcept;
     int getMode() const noexcept;
-    int noteForSquare (int square) const noexcept;      // tiene en cuenta Flip sides
+    int getMapping() const noexcept;
+    int noteForDegree (int degree, int mode) const noexcept;
+    int noteForPly (const mappings::PlyInfo& ply, int chordIndex) const noexcept; // según el modo de distribución
+    int noteForSquare (int square, char piece = 'P') const noexcept;            // modos que dependen de la casilla (acorde actual)
+    // Nota que muestra el tablero en una casilla: -1 si el modo no la decide por casilla;
+    // withOctave = false si la octava depende de la jugada (Smooth, Piece register)
+    int displayNoteForSquare (int square, bool& withOctave) const noexcept;
+    int getCurrentChord() const noexcept { return uiChord.load(); }
     int channelForPiece (char piece) const noexcept;    // tiene en cuenta Split channels
 
     // Split channels: peones CH1, torres CH2, caballos CH3, alfiles CH4, dama CH5, rey CH6
@@ -111,6 +119,7 @@ private:
     void stopSoundingNote (juce::MidiBuffer& midi, int sampleOffset);
     void resetPlayback();
     void loadEnvelopeFromState(); // tras cargar un preset o el estado del proyecto
+    static void upgradeState (juce::XmlElement&); // proyectos y presets anteriores (Flip sides era un botón)
     static juce::String envelopeToString (const Envelope&);
     static Envelope envelopeFromString (const juce::String&);
 
@@ -122,12 +131,7 @@ private:
 
     // Casillas de destino para el hilo de audio (intercambio protegido, sin reservas de memoria en audio)
     juce::SpinLock audioLock;
-    struct AudioPly
-    {
-        int square;
-        char piece;
-    };
-    std::vector<AudioPly> audioPlies;
+    std::vector<mappings::PlyInfo> audioPlies;
     std::atomic<bool> restartRequested { false };
 
     // Parámetros
@@ -136,7 +140,7 @@ private:
     std::atomic<float>* speedParam = nullptr;
     std::atomic<float>* startParam = nullptr;
     std::atomic<float>* tripletParam = nullptr;
-    std::atomic<float>* flipParam = nullptr;
+    std::atomic<float>* mappingParam = nullptr;
     std::atomic<float>* splitParam = nullptr;
     std::array<std::atomic<float>*, numSteps> stepParams {};
 
@@ -152,6 +156,8 @@ private:
 
     std::atomic<int> uiPly { 0 };
     std::atomic<int> uiStep { -1 };
+    std::atomic<int> uiChord { 0 };
+    std::atomic<int> uiMaterialShift { 0 };
     std::atomic<bool> hostPlaying { false };
     std::atomic<double> lastBpm { 120.0 };
     std::atomic<int> editorWidth { 1036 };

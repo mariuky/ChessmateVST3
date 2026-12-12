@@ -7,11 +7,24 @@ namespace
 Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's) is one note: the destination square of the piece that moves is played. When castling, the king's destination square is played.
 
 # HOW THE SQUARES SOUND
-• a1 is the root. Each file to the right and each rank upwards goes one scale degree higher.
+• Normal mapping: a1 is the root. Each file to the right and each rank upwards goes one scale degree higher.
 • h1 and a8 are the octave; h8 is two octaves above a1.
 • Default: C major, from C3 (a1) to C5 (h8).
-• Flip sides: inverts the pitches by reading the board from Black's side (h8 becomes the lowest note and a1 the highest).
-• Notes (top bar): shows on every square, faded, the note it plays with the current key, mode and Flip sides.
+• Notes (top bar): shows on every square, faded, the note it plays with the current key, scale and mapping. Without an octave when the octave depends on the move; empty in Motion.
+
+# NOTE MAPPING (dropdown under OPTIONS)
+• Normal: as described above.
+• Flip sides: Normal read from Black's side (h8 is the lowest note and a1 the highest).
+• Smooth: the same note names as Normal, each in the octave closest to the previous note, so there are no big leaps.
+• Thirds: files go up one degree, ranks go up a third. Pawn pushes and rook lifts play arpeggios. Range: three octaves.
+• Fourths: files go up one degree, ranks go up a fourth, like an isomorphic pad layout. Wide, open lines starting an octave lower.
+• Square colour: light squares play chord tones (1, 3, 5), dark squares play passing tones (2, 4, 6, 7). Each bishop stays on its colour: one always sounds stable, the other tense.
+• Chords 1-5-6-4 / Chords 2-5-1: only the notes of the current chord are played. The chord changes on every pattern cycle (16 steps) and the progression starts again when you press play.
+• Motion: the melody follows the piece. Moving forward goes up and moving back goes down, from each side's point of view; sideways moves add steps. It bounces back at the edges of the range.
+• Piece register: the square chooses the note name and the piece the octave: pawns low; knights, bishops and rooks in the middle; queen and king high.
+• Hilbert curve: the squares are ordered along a Hilbert curve, so neighbouring squares play neighbouring notes.
+• Material: Normal notes, but the mode brightens when White is ahead in material and darkens when Black is (Lydian, Ionian, Mixolydian, Dorian, Aeolian, Phrygian, Locrian), starting from the selected mode. Only with the 7 Greek modes.
+• The mapping can be changed while playing; it applies from the next note.
 
 # KEY
 • Root and mode: 21 seven-note scales (the 7 Greek modes plus the modes of harmonic minor and melodic minor).
@@ -57,10 +70,10 @@ Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's
 • Drag the bottom-right corner to resize the window. The whole interface scales; the size is saved with your project.
 
 # DRAG MIDI
-• Drag the whole game into your DAW as a .mid file, using the current pattern, speed and key.
+• Drag the whole game into your DAW as a .mid file, using the current pattern, speed, key and note mapping.
 
 # PRESETS
-• Presets store the key, mode, pattern, velocity envelope, speed and options (not the game) in Documents\Chessmate\Presets.
+• Presets store the key, mode, note mapping, pattern, velocity envelope, speed and options (not the game) in Documents\Chessmate\Presets.
 
 # USING IT IN ABLETON LIVE
 • Load Chessmate on a MIDI track. On another track with an instrument, set "MIDI From" to Chessmate and the monitor to "In".

@@ -91,6 +91,8 @@ void BoardComponent::paint (juce::Graphics& g)
         g.setFont (juce::FontOptions (sq * 0.26f, juce::Font::bold));
         for (int index = 0; index < 64; ++index)
         {
+            if (noteNames[(size_t) index].isEmpty())
+                continue;
             const int rank = index / 8, file = index % 8;
             const bool light = ((rank + file) % 2) == 1;
             const juce::Rectangle<float> r (file * sq, (7 - rank) * sq, sq, sq);

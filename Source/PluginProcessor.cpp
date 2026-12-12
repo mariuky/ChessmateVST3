@@ -18,7 +18,7 @@ ChessmateAudioProcessor::ChessmateAudioProcessor()
     speedParam     = apvts.getRawParameterValue ("speed");
     startParam     = apvts.getRawParameterValue ("start");
     tripletParam   = apvts.getRawParameterValue ("triplet");
-    flipParam      = apvts.getRawParameterValue ("flip");
+    mappingParam   = apvts.getRawParameterValue ("mapping");
     splitParam     = apvts.getRawParameterValue ("split");
     for (int i = 0; i < numSteps; ++i)
         stepParams[(size_t) i] = apvts.getRawParameterValue (stepParamId (i));
@@ -58,8 +58,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChessmateAudioProcessor::cre
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "triplet", 1 }, "Triplets", false));
 
-    layout.add (std::make_unique<juce::AudioParameterBool> (
-        juce::ParameterID { "flip", 1 }, "Flip sides", false));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "mapping", 1 }, "Mapping", mappings::names(), mappings::normal));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "split", 1 }, "Split pieces into MIDI tracks", false));
@@ -79,15 +79,34 @@ bool ChessmateAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
 int ChessmateAudioProcessor::getTranspose() const noexcept { return (int) std::lround (transposeParam->load()); }
 int ChessmateAudioProcessor::getMode() const noexcept      { return (int) std::lround (modeParam->load()); }
 
-int ChessmateAudioProcessor::noteForSquare (int square) const noexcept
+int ChessmateAudioProcessor::getMapping() const noexcept
 {
-    // Flip sides: el tablero se lee desde el lado de las negras (h8 = tónica, a1 = dos octavas)
-    if (flipParam->load() > 0.5f)
-        square = 63 - square;
+    return juce::jlimit (0, (int) mappings::numMappings - 1, (int) std::lround (mappingParam->load()));
+}
 
-    const int note = baseNote + getTranspose()
-                   + scales::semitonesForDegree (getMode(), scales::degreeForSquare (square));
-    return juce::jlimit (0, 127, note);
+int ChessmateAudioProcessor::noteForDegree (int degree, int mode) const noexcept
+{
+    return juce::jlimit (0, 127, baseNote + getTranspose() + scales::semitonesForDegree (mode, degree));
+}
+
+int ChessmateAudioProcessor::noteForPly (const mappings::PlyInfo& ply, int chordIndex) const noexcept
+{
+    const int m = getMapping();
+    return noteForDegree (mappings::degreeForPly (m, ply, chordIndex), mappings::modeFor (m, getMode(), ply.materialShift));
+}
+
+int ChessmateAudioProcessor::noteForSquare (int square, char piece) const noexcept
+{
+    const int m = getMapping();
+    return noteForDegree (mappings::degreeForSquare (m, square, piece, uiChord.load()),
+                          mappings::modeFor (m, getMode(), uiMaterialShift.load()));
+}
+
+int ChessmateAudioProcessor::displayNoteForSquare (int square, bool& withOctave) const noexcept
+{
+    const int m = getMapping();
+    withOctave = mappings::squareFixesOctave (m);
+    return mappings::squareFixesPitchClass (m) ? noteForSquare (square) : -1;
 }
 
 int ChessmateAudioProcessor::splitChannel (char piece) noexcept
@@ -156,12 +175,14 @@ void ChessmateAudioProcessor::resetPlayback()
     plyIndex = 0;
     stepCounter = 0;
     uiPly = 0;
+    uiMaterialShift = 0;
 }
 
 void ChessmateAudioProcessor::requestRestart()
 {
     restartRequested = true;
     uiPly = 0;
+    uiMaterialShift = 0;
 }
 
 void ChessmateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -246,7 +267,9 @@ void ChessmateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     {
         const int offset = juce::jlimit (0, numSamples - 1, (int) std::lround ((nextStepPpq - ppq) * samplesPerPpq));
         const int step = (int) (stepCounter % numSteps);
+        const int chord = (int) ((stepCounter / numSteps) % 4); // los modos Chords cambian de acorde en cada vuelta del pattern
         uiStep = step;
+        uiChord = chord;
 
         if (isStepOn (step))
         {
@@ -254,7 +277,8 @@ void ChessmateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
             {
                 stopSoundingNote (midi, offset);
                 const auto& ply = audioPlies[(size_t) plyIndex];
-                soundingNote = noteForSquare (ply.square);
+                soundingNote = noteForPly (ply, chord);
+                uiMaterialShift = ply.materialShift;
                 soundingChannel = channelForPiece (ply.piece);
                 midi.addEvent (juce::MidiMessage::noteOn (soundingChannel, soundingNote, (juce::uint8) getStepVelocity (step)), offset);
                 uiPly = ++plyIndex;
@@ -277,10 +301,7 @@ void ChessmateAudioProcessor::setPgnText (const juce::String& rawText, const juc
     const auto text = rawText.replace ("\r\n", "\n").replaceCharacter ('\r', '\n');
     auto parsed = std::make_shared<chess::Game> (chess::parsePgn (text));
 
-    std::vector<AudioPly> plies;
-    plies.reserve (parsed->plies.size());
-    for (auto& p : parsed->plies)
-        plies.push_back ({ p.to, p.piece });
+    auto plies = mappings::analyse (*parsed);
 
     {
         const juce::SpinLock::ScopedLockType lock (audioLock);
@@ -430,6 +451,7 @@ void ChessmateAudioProcessor::setStateInformation (const void* data, int sizeInB
         const auto name = xml->getStringAttribute ("gameName");
         for (auto* attribute : { "uiWidth", "showNotes", "gameName" })
             xml->removeAttribute (attribute);
+        upgradeState (*xml);
 
         apvts.replaceState (juce::ValueTree::fromXml (*xml));
         loadEnvelopeFromState();
@@ -453,12 +475,28 @@ bool ChessmateAudioProcessor::loadPreset (const juce::File& file)
     {
         if (xml->hasTagName (apvts.state.getType()))
         {
+            upgradeState (*xml);
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
             loadEnvelopeFromState();
             return true;
         }
     }
     return false;
+}
+
+void ChessmateAudioProcessor::upgradeState (juce::XmlElement& xml)
+{
+    // Versiones anteriores: "flip" era un botón; ahora Flip sides es un modo de distribución
+    if (auto* flip = xml.getChildByAttribute ("id", "flip"))
+    {
+        if (xml.getChildByAttribute ("id", "mapping") == nullptr)
+        {
+            auto* mapping = xml.createNewChildElement ("PARAM");
+            mapping->setAttribute ("id", "mapping");
+            mapping->setAttribute ("value", flip->getDoubleAttribute ("value") > 0.5 ? (int) mappings::flipSides : (int) mappings::normal);
+        }
+        xml.removeChildElement (flip, true);
+    }
 }
 
 juce::File ChessmateAudioProcessor::getUserFolder()
@@ -478,6 +516,8 @@ juce::File ChessmateAudioProcessor::exportMidiFile() const
         anyStep = anyStep || isStepOn (i);
     if (! anyStep)
         return {};
+
+    const auto infos = mappings::analyse (*g);
 
     constexpr int ticksPerQuarter = 960;
     const double stepTicks = stepLengthPpq() * ticksPerQuarter;
@@ -503,8 +543,8 @@ juce::File ChessmateAudioProcessor::exportMidiFile() const
         if (ply >= (int) g->plies.size())
             break;
 
-        const auto& p = g->plies[(size_t) ply++];
-        note = noteForSquare (p.to);
+        const auto& p = g->plies[(size_t) ply];
+        note = noteForPly (infos[(size_t) ply++], (int) ((k / numSteps) % 4));
         channel = channelForPiece (p.piece);
         lastPiece = p.piece;
         trackFor (lastPiece).addEvent (juce::MidiMessage::noteOn (channel, note, (juce::uint8) getStepVelocity ((int) (k % numSteps))), t);

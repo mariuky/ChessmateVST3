@@ -15,7 +15,16 @@
 - **Resume or restart.** Press play and the game continues from the move where it stopped, wherever the playhead is, so you can bring it in halfway through a song. The **Restart** button (circular arrows) takes it back to the first move. When the game ends, the plugin stops sending MIDI.
 - **Resizable window.** The whole interface scales, and the size is saved with your project.
 - **Live board view.** The current move is shown on the board and highlighted in the PGN text. The **Notes** button shows the note each square plays.
-- **Flip sides.** Reads the board from Black's side, which inverts the pitches.
+- **12 note mappings.** Choose how the squares turn into notes:
+  - **Normal** and **Flip sides** (read from Black's side).
+  - **Smooth**: the nearest octave, so there are no big leaps.
+  - **Thirds** and **Fourths**: grid layouts where pawn pushes play arpeggios.
+  - **Square colour**: light squares are chord tones, dark squares are passing tones.
+  - **Chords 1-5-6-4** and **Chords 2-5-1**: only chord tones, with the chord changing every pattern cycle.
+  - **Motion**: moving forward goes up, moving back goes down.
+  - **Piece register**: each piece type plays in its own octave.
+  - **Hilbert curve**: neighbouring squares play neighbouring notes.
+  - **Material**: the mode brightens or darkens with the material balance.
 - **Split pieces into MIDI tracks.** Each piece type gets its own MIDI channel (pawns 1, rooks 2, knights 3, bishops 4, queen 5, king 6), so each one can play a different instrument.
 - **Drag MIDI.** Drag the whole game into your DAW as a `.mid` file. With split pieces enabled, the file has one track per piece.
 - **Forgiving PGN reader.**
@@ -23,7 +32,7 @@
   - Fixes small mistakes when exactly one legal move fits, and lists every correction.
   - The **Format** button rewrites the game as clean, standard PGN.
 - **Built-in legendary games**, including the Immortal Game, the Opera Game, Byrne vs Fischer (1956), Fischer vs Spassky (1972), Deep Blue vs Kasparov (1997), Kasparov vs Topalov (1999) and Carlsen vs Gukesh (2025).
-- **Saving and presets.** Save your own games, and save presets with the key, mode, pattern, velocity envelope, speed and options. Your DAW project stores everything, including the game.
+- **Saving and presets.** Save your own games, and save presets with the key, mode, note mapping, pattern, velocity envelope, speed and options. Your DAW project stores everything, including the game.
 
 ## Installation
 
