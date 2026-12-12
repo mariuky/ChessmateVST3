@@ -24,6 +24,25 @@ void BoardComponent::setPosition (const chess::Board& newBoard, int lastFrom, in
     repaint();
 }
 
+void BoardComponent::setNoteNames (const std::array<juce::String, 64>& names)
+{
+    if (names != noteNames)
+    {
+        noteNames = names;
+        if (showNotes)
+            repaint();
+    }
+}
+
+void BoardComponent::setShowNotes (bool show)
+{
+    if (show != showNotes)
+    {
+        showNotes = show;
+        repaint();
+    }
+}
+
 void BoardComponent::paint (juce::Graphics& g)
 {
     const float side = (float) juce::jmin (getWidth(), getHeight());
@@ -63,6 +82,31 @@ void BoardComponent::paint (juce::Graphics& g)
                 if (it != pieces.end() && it->second != nullptr)
                     it->second->drawWithin (g, r.reduced (sq * 0.02f), juce::RectanglePlacement::centred, 1.0f);
             }
+        }
+    }
+
+    // nombres de las notas encima de todo, con opacidad media
+    if (showNotes)
+    {
+        g.setFont (juce::FontOptions (sq * 0.26f, juce::Font::bold));
+        for (int index = 0; index < 64; ++index)
+        {
+            const int rank = index / 8, file = index % 8;
+            const bool light = ((rank + file) % 2) == 1;
+            const juce::Rectangle<float> r (file * sq, (7 - rank) * sq, sq, sq);
+            if (board[(size_t) index] != '.')
+            {
+                // sobre una pieza: pastilla oscura translúcida para que se pueda leer
+                const auto pill = r.withSizeKeepingCentre (sq * 0.5f, sq * 0.3f);
+                g.setColour (juce::Colours::black.withAlpha (0.4f));
+                g.fillRoundedRectangle (pill, sq * 0.08f);
+                g.setColour (juce::Colours::white.withAlpha (0.75f));
+            }
+            else
+            {
+                g.setColour ((light ? darkSquare.darker (0.6f) : lightSquare).withAlpha (0.55f));
+            }
+            g.drawText (noteNames[(size_t) index], r, juce::Justification::centred, false);
         }
     }
 }

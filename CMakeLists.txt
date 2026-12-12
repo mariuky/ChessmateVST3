@@ -1,6 +1,6 @@
-cmake_minimum_required(VERSION 3.22)
+﻿cmake_minimum_required(VERSION 3.22)
 
-project(Chessmate VERSION 0.1.0)
+project(Chessmate VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ set(CHESSMATE_SOURCES
     Source/Chess/ChessGame.cpp
     Source/UI/BoardComponent.cpp
     Source/UI/PatternComponent.cpp
+    Source/UI/VelocityEnvelopeComponent.cpp
     Source/UI/HelpOverlay.cpp)
 
 set(CHESSMATE_DEFINITIONS

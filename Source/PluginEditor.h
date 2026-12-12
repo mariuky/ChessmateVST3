@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "UI/BoardComponent.h"
 #include "UI/PatternComponent.h"
+#include "UI/VelocityEnvelopeComponent.h"
 #include "UI/HelpOverlay.h"
 
 class ChessmateLookAndFeel : public juce::LookAndFeel_V4
@@ -15,6 +16,7 @@ public:
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool isMouseOverButton, bool isButtonDown) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;
     juce::Font getPopupMenuFont() override;
+    void drawLabel (juce::Graphics&, juce::Label&) override;
 };
 
 // Zona desde la que se arrastra la partida como archivo .mid al DAW
@@ -66,11 +68,14 @@ private:
     void showPly (int ply);
     void updateStatus (int ply);
     void formatGameText();
+    void updateGameBoxText();
+    void updateNoteNames();
 
     ChessmateAudioProcessor& processorRef;
     ChessmateLookAndFeel lookAndFeel;
 
     PatternComponent pattern;
+    VelocityEnvelopeComponent velocityEnvelope;
     BoardComponent board;
 
     juce::ComboBox gameBox;
@@ -91,6 +96,7 @@ private:
     juce::TextButton tripletButton { "Triplets" };
     juce::ComboBox presetBox;
     juce::TextButton savePresetButton { "Save" };
+    juce::TextButton notesButton { "Notes" };
     DragMidiComponent dragMidi;
 
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -105,6 +111,7 @@ private:
     int shownVersion = -1;
     int shownPly = -1;
     int shownTranspose = 1000;
+    int shownNotesStamp = -1;
     int debounceTicks = 0;
     bool settingTextProgrammatically = false;
 
@@ -113,7 +120,7 @@ private:
 public:
     // Tamaño de diseño: la interfaz se escala de forma proporcional al redimensionar
     static constexpr int baseWidth = 1036;
-    static constexpr int baseHeight = 720;
+    static constexpr int baseHeight = 796;
 
 private:
     float uiScale() const noexcept { return (float) getWidth() / (float) baseWidth; }

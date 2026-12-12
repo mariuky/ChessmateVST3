@@ -84,6 +84,21 @@ void ChessmateLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& 
 juce::Font ChessmateLookAndFeel::getComboBoxFont (juce::ComboBox&) { return juce::FontOptions (14.0f); }
 juce::Font ChessmateLookAndFeel::getPopupMenuFont()                { return juce::FontOptions (15.0f); }
 
+void ChessmateLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
+{
+    // Texto de los desplegables: una sola línea, sin comprimir; si no cabe se corta con "..."
+    if (dynamic_cast<juce::ComboBox*> (label.getParentComponent()) != nullptr && ! label.isBeingEdited())
+    {
+        g.fillAll (label.findColour (juce::Label::backgroundColourId));
+        g.setColour (label.findColour (juce::Label::textColourId).withMultipliedAlpha (label.isEnabled() ? 1.0f : 0.5f));
+        g.setFont (getLabelFont (label));
+        const auto area = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
+        g.drawText (label.getText(), area, label.getJustificationType().getOnlyHorizontalFlags() | juce::Justification::verticallyCentred, true);
+        return;
+    }
+    LookAndFeel_V4::drawLabel (g, label);
+}
+
 //==============================================================================
 void RestartButton::paintButton (juce::Graphics& g, bool isMouseOver, bool isButtonDown)
 {
@@ -152,11 +167,14 @@ void DragMidiComponent::mouseDrag (const juce::MouseEvent& e)
 ChessmateAudioProcessorEditor::ChessmateAudioProcessorEditor (ChessmateAudioProcessor& p)
     : AudioProcessorEditor (&p),
       processorRef (p),
-      pattern (p.apvts)
+      pattern (p.apvts),
+      velocityEnvelope (p, pattern)
 {
     setLookAndFeel (&lookAndFeel);
 
     addAndMakeVisible (pattern);
+    velocityEnvelope.setTooltip ("Velocity envelope: click to add a point, drag to move it (Shift = fine), double-click to delete, right-click for shapes");
+    addAndMakeVisible (velocityEnvelope);
     addAndMakeVisible (board);
 
     // Partidas
@@ -175,7 +193,10 @@ ChessmateAudioProcessorEditor::ChessmateAudioProcessorEditor (ChessmateAudioProc
     pgnEditor.onTextChange = [this]
     {
         if (! settingTextProgrammatically)
+        {
             debounceTicks = 12; // ~0,4 s tras dejar de escribir
+            gameBox.setSelectedId (0, juce::dontSendNotification); // texto propio: deja de ser la partida de la lista
+        }
     };
     addAndMakeVisible (pgnEditor);
 
@@ -273,6 +294,17 @@ ChessmateAudioProcessorEditor::ChessmateAudioProcessorEditor (ChessmateAudioProc
     savePresetButton.onClick = [this] { savePreset(); };
     addAndMakeVisible (savePresetButton);
 
+    notesButton.setClickingTogglesState (true);
+    notesButton.setToggleState (p.getShowNotes(), juce::dontSendNotification);
+    notesButton.setTooltip ("Shows the note each square plays");
+    notesButton.onClick = [this]
+    {
+        processorRef.setShowNotes (notesButton.getToggleState());
+        board.setShowNotes (notesButton.getToggleState());
+    };
+    addAndMakeVisible (notesButton);
+    board.setShowNotes (p.getShowNotes());
+
     dragMidi.createFile = [this] { return processorRef.exportMidiFile(); };
     addAndMakeVisible (dragMidi);
 
@@ -324,11 +356,15 @@ void ChessmateAudioProcessorEditor::resized()
     header.removeFromLeft (6);
     savePresetButton.setBounds (header.removeFromLeft (84).reduced (0, 1));
     header.removeFromLeft (6);
+    notesButton.setBounds (header.removeFromLeft (84).reduced (0, 1));
+    header.removeFromLeft (6);
     helpButton.setBounds (header.removeFromLeft (32).reduced (0, 1));
     helpOverlay.setBounds (bounds);
 
     area.removeFromTop (14);
     pattern.setBounds (area.removeFromTop (44));
+    area.removeFromTop (8);
+    velocityEnvelope.setBounds (area.removeFromTop (68));
     area.removeFromTop (16);
 
     board.setBounds (area.removeFromLeft (area.getHeight()));
@@ -416,6 +452,7 @@ void ChessmateAudioProcessorEditor::timerCallback()
             pgnEditor.setText (text, false);
         }
         shownPly = -1;
+        updateGameBoxText();
     }
 
     const int ply = game != nullptr ? juce::jmin (processorRef.getCurrentPly(), (int) game->plies.size()) : 0;
@@ -423,6 +460,8 @@ void ChessmateAudioProcessorEditor::timerCallback()
         showPly (ply);
 
     pattern.update (processorRef.getCurrentStep());
+    velocityEnvelope.update (processorRef.getCurrentStep());
+    updateNoteNames();
 
     const int t = processorRef.getTranspose();
     const int modeIndex = processorRef.getMode();
@@ -435,6 +474,36 @@ void ChessmateAudioProcessorEditor::timerCallback()
         const int high = low + scales::semitonesForDegree (modeIndex, 14);
         rangeLabel.setText (noteName (low) + utf8 (" – ") + noteName (high), juce::dontSendNotification);
     }
+}
+
+void ChessmateAudioProcessorEditor::updateNoteNames()
+{
+    // se recalculan solo si cambia la tonalidad, el modo o Flip sides
+    const bool flip = processorRef.apvts.getRawParameterValue ("flip")->load() > 0.5f;
+    const int stamp = ((processorRef.getTranspose() + 100) * 100 + processorRef.getMode()) * 2 + (flip ? 1 : 0);
+    if (stamp == shownNotesStamp)
+        return;
+
+    shownNotesStamp = stamp;
+    std::array<juce::String, 64> names;
+    for (int square = 0; square < 64; ++square)
+        names[(size_t) square] = noteName (processorRef.noteForSquare (square));
+    board.setNoteNames (names);
+}
+
+void ChessmateAudioProcessorEditor::updateGameBoxText()
+{
+    // Nombre en el desplegable: el de la lista si se cargó de ahí; si no, "Blancas vs Negras"
+    auto name = processorRef.getGameName();
+    if (name.isEmpty() && game != nullptr && ! game->plies.empty() && (game->white.isNotEmpty() || game->black.isNotEmpty()))
+        name = game->white + " vs " + game->black;
+
+    if (name.isEmpty())
+        gameBox.setSelectedId (0, juce::dontSendNotification);
+    else
+        gameBox.setText (name, juce::dontSendNotification); // selecciona el elemento si coincide con uno de la lista
+
+    gameBox.setTooltip (name);
 }
 
 void ChessmateAudioProcessorEditor::showPly (int ply)
@@ -488,7 +557,7 @@ void ChessmateAudioProcessorEditor::formatGameText()
         pgnEditor.setText (formatted, false);
     }
     debounceTicks = 0;
-    processorRef.setPgnText (formatted);
+    processorRef.setPgnText (formatted, processorRef.getGameName());
 }
 
 void ChessmateAudioProcessorEditor::updateStatus (int ply)
@@ -562,6 +631,8 @@ void ChessmateAudioProcessorEditor::refreshGameList()
         for (int i = 0; i < gameFiles.size(); ++i)
             gameBox.addItem (gameFiles[i].getFileNameWithoutExtension(), userGameIdOffset + i);
     }
+
+    updateGameBoxText();
 }
 
 void ChessmateAudioProcessorEditor::refreshPresetList()
@@ -583,15 +654,12 @@ void ChessmateAudioProcessorEditor::loadGameFromList (int itemId)
     else
         return;
 
-    // el desplegable vuelve a "Load game...": el nombre completo ya aparece en la línea de estado
-    gameBox.setSelectedId (0, juce::dontSendNotification);
-
     {
         const juce::ScopedValueSetter<bool> svs (settingTextProgrammatically, true);
         pgnEditor.setText (text, false);
     }
     debounceTicks = 0;
-    processorRef.setPgnText (pgnEditor.getText());
+    processorRef.setPgnText (pgnEditor.getText(), gameBox.getItemText (gameBox.indexOfItemId (itemId)));
 }
 
 void ChessmateAudioProcessorEditor::saveGame()
@@ -615,6 +683,7 @@ void ChessmateAudioProcessorEditor::saveGame()
                                   return;
                               file = file.withFileExtension ("txt");
                               file.replaceWithText (pgnEditor.getText());
+                              processorRef.setGameName (file.getFileNameWithoutExtension());
                               refreshGameList();
                           });
 }

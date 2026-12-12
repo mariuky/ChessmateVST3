@@ -270,6 +270,50 @@ void testExport (ChessmateAudioProcessor& proc)
     check (ons == (int) proc.getGame()->plies.size(), "Notas exportadas: " + juce::String (ons));
 }
 
+void testVelocityEnvelope (ChessmateAudioProcessor& proc)
+{
+    using P = ChessmateAudioProcessor;
+    check (proc.getStepVelocity (0) == P::defaultVelocity && proc.getStepVelocity (15) == P::defaultVelocity, "Velocity por defecto 100");
+
+    proc.setVelocityEnvelope ({ { 0.0f, 0.0f }, { 1.0f, 1.0f } }, false);
+    check (proc.getStepVelocity (0) < proc.getStepVelocity (8) && proc.getStepVelocity (8) < proc.getStepVelocity (15), "Rampa ascendente");
+    check (P::evaluateEnvelope ({ { 0.25f, 0.2f }, { 0.75f, 0.6f } }, 0.0f) == 0.2f
+           && P::evaluateEnvelope ({ { 0.25f, 0.2f }, { 0.75f, 0.6f } }, 1.0f) == 0.6f, "Envolvente plana fuera de los puntos");
+
+    // se guarda en el estado del proyecto y en los presets
+    juce::MemoryBlock state;
+    proc.getStateInformation (state);
+    const int v3 = proc.getStepVelocity (3);
+    proc.setVelocityEnvelope (P::defaultEnvelope(), false);
+    proc.setStateInformation (state.getData(), (int) state.getSize());
+    check (proc.getStepVelocity (3) == v3, "Envolvente restaurada con el estado: " + juce::String (proc.getStepVelocity (3)));
+
+    const auto preset = juce::File::createTempFile (".xml");
+    check (proc.savePreset (preset), "Preset guardado");
+    proc.setVelocityEnvelope (P::defaultEnvelope(), false);
+    check (proc.loadPreset (preset) && proc.getStepVelocity (3) == v3, "Envolvente restaurada con el preset");
+    preset.deleteFile();
+
+    // la velocity se aplica a las notas exportadas
+    const auto file = proc.exportMidiFile();
+    juce::FileInputStream in (file);
+    juce::MidiFile mf;
+    int firstVelocity = -1;
+    if (in.openedOk() && mf.readFrom (in) && mf.getNumTracks() > 0)
+        for (auto* e : *mf.getTrack (0))
+            if (e->message.isNoteOn()) { firstVelocity = e->message.getVelocity(); break; }
+    check (firstVelocity == proc.getStepVelocity (0), "Velocity exportada: " + juce::String (firstVelocity));
+
+    // nombre de la partida guardado con el proyecto
+    proc.setPgnText (proc.getPgnText(), juce::String::fromUTF8 (builtin::games[2].name));
+    proc.setShowNotes (true);
+    proc.getStateInformation (state);
+    proc.setPgnText (proc.getPgnText());
+    proc.setShowNotes (false);
+    proc.setStateInformation (state.getData(), (int) state.getSize());
+    check (proc.getGameName() == juce::String::fromUTF8 (builtin::games[2].name) && proc.getShowNotes(), "Nombre de partida y Notes restaurados");
+}
+
 void snapshot (ChessmateAudioProcessor& proc, const juce::File& out)
 {
     std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
@@ -310,6 +354,7 @@ int main (int argc, char* argv[])
     ChessmateAudioProcessor proc;
     testPlayback (proc);
     testExport (proc);
+    testVelocityEnvelope (proc);
 
     if (argc > 1)
         snapshot (proc, juce::File (juce::String (argv[1])));

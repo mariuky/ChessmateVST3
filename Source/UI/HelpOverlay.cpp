@@ -11,6 +11,7 @@ Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's
 • h1 and a8 are the octave; h8 is two octaves above a1.
 • Default: C major, from C3 (a1) to C5 (h8).
 • Flip sides: inverts the pitches by reading the board from Black's side (h8 becomes the lowest note and a1 the highest).
+• Notes (top bar): shows on every square, faded, the note it plays with the current key, mode and Flip sides.
 
 # KEY
 • Root and mode: 21 seven-note scales (the 7 Greek modes plus the modes of harmonic minor and melodic minor).
@@ -20,6 +21,12 @@ Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's
 • Click a box to switch it on or off; drag to paint several in a row.
 • On an active step the next move is played. On an inactive step the game waits and the previous note keeps sounding.
 • Every note lasts until the next one starts.
+
+# VELOCITY ENVELOPE
+• The panel under the pattern sets the velocity of each step, like an automation envelope in Ableton Live. The bar under each step shows the velocity it plays.
+• Click to add a point and drag it to move it; hold Shift while dragging for fine adjustment. Double-click a point to delete it.
+• Right-click for ready-made shapes: flat, ramp up, ramp down and an accent on every beat.
+• The envelope is saved with presets and with your project.
 
 # TEMPO
 • Follows the DAW's play, stop and tempo. The game is independent of the DAW timeline: pressing play continues from the move where it stopped, wherever the playhead is, so you can start the game in the middle of a song.
@@ -31,7 +38,7 @@ Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's
 
 # GAMES
 • Paste a PGN game into the text box, or use the Paste button. Tags [...], comments {...}, variations (...) and move numbers are ignored.
-• Load game: the built-in legendary games and your saved games (Documents\Chessmate\Games).
+• Load game: the built-in legendary games and your saved games (Documents\Chessmate\Games). The name of the loaded game stays in the box (a pasted game shows White vs Black); hover over it to read the full name.
 • Save: stores the text as a .txt file in that folder.
 • While playing, the current move is highlighted on the board and in the text.
 
@@ -53,7 +60,7 @@ Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's
 • Drag the whole game into your DAW as a .mid file, using the current pattern, speed and key.
 
 # PRESETS
-• Presets store the key, mode, pattern, speed and options (not the game) in Documents\Chessmate\Presets.
+• Presets store the key, mode, pattern, velocity envelope, speed and options (not the game) in Documents\Chessmate\Presets.
 
 # USING IT IN ABLETON LIVE
 • Load Chessmate on a MIDI track. On another track with an instrument, set "MIDI From" to Chessmate and the monitor to "In".

@@ -9,7 +9,7 @@ public:
     static constexpr int numSteps = 16;
     static constexpr int baseNote = 60;      // a1 sin transponer = C3 (convención Ableton/Cubase)
     static constexpr int midiChannel = 1;
-    static constexpr juce::uint8 velocity = 100;
+    static constexpr int defaultVelocity = 100;
 
     ChessmateAudioProcessor();
     ~ChessmateAudioProcessor() override = default;
@@ -47,8 +47,11 @@ public:
     static const juce::StringArray& speedNames();
 
     // Partida (hilo de mensajes)
-    void setPgnText (const juce::String& text);
+    // name: nombre con el que se muestra en el desplegable (vacío = se usa "Blancas vs Negras")
+    void setPgnText (const juce::String& text, const juce::String& name = {});
     juce::String getPgnText() const;
+    juce::String getGameName() const;
+    void setGameName (const juce::String& name);
     std::shared_ptr<const chess::Game> getGame() const;
     int getGameVersion() const noexcept { return gameVersion.load(); }
 
@@ -60,6 +63,26 @@ public:
     int getEditorWidth() const noexcept { return editorWidth.load(); }
     void setEditorWidth (int w) noexcept { editorWidth = w; }
     int getCurrentStep() const noexcept { return uiStep.load(); }
+
+    // Mostrar el nombre de las notas en las casillas (preferencia de la interfaz, se guarda con el proyecto)
+    bool getShowNotes() const noexcept { return showNotes.load(); }
+    void setShowNotes (bool show) noexcept { showNotes = show; }
+
+    // Envolvente de velocity (estilo Ableton): puntos con x = 0..1 a lo largo de los 16 pasos
+    // e y = 0..1 (velocity 1..127). Se guarda en el estado y en los presets.
+    struct EnvelopePoint
+    {
+        float x, y;
+    };
+    using Envelope = std::vector<EnvelopePoint>;
+    Envelope getVelocityEnvelope() const;
+    void setVelocityEnvelope (Envelope points, bool notifyHost = true); // hilo de mensajes
+    int getEnvelopeVersion() const noexcept { return envelopeVersion.load(); }
+    int getStepVelocity (int step) const noexcept { return stepVelocities[(size_t) step].load(); }
+    static float evaluateEnvelope (const Envelope& points, float x) noexcept;
+    static int velocityForLevel (float y) noexcept { return juce::jlimit (1, 127, 1 + (int) std::lround (y * 126.0f)); }
+    static float levelForVelocity (int v) noexcept { return (float) (v - 1) / 126.0f; }
+    static Envelope defaultEnvelope() { return { { 0.0f, levelForVelocity (defaultVelocity) }, { 1.0f, levelForVelocity (defaultVelocity) } }; }
     bool isHostPlaying() const noexcept { return hostPlaying.load(); }
 
     int getTranspose() const noexcept;
@@ -87,11 +110,14 @@ private:
     bool isStepOn (int step) const noexcept;
     void stopSoundingNote (juce::MidiBuffer& midi, int sampleOffset);
     void resetPlayback();
+    void loadEnvelopeFromState(); // tras cargar un preset o el estado del proyecto
+    static juce::String envelopeToString (const Envelope&);
+    static Envelope envelopeFromString (const juce::String&);
 
     // Partida para la interfaz
     mutable juce::CriticalSection gameLock;
     std::shared_ptr<const chess::Game> game;
-    juce::String pgnText;
+    juce::String pgnText, gameName;
     std::atomic<int> gameVersion { 0 };
 
     // Casillas de destino para el hilo de audio (intercambio protegido, sin reservas de memoria en audio)
@@ -129,6 +155,11 @@ private:
     std::atomic<bool> hostPlaying { false };
     std::atomic<double> lastBpm { 120.0 };
     std::atomic<int> editorWidth { 1036 };
+    std::atomic<bool> showNotes { false };
+
+    Envelope envelope = defaultEnvelope();                 // hilo de mensajes
+    std::array<std::atomic<int>, numSteps> stepVelocities; // lectura en el hilo de audio
+    std::atomic<int> envelopeVersion { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChessmateAudioProcessor)
 };

@@ -16,12 +16,14 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
-private:
     static constexpr int numSteps = 16;
 
+    // Geometría y estado compartidos con la envolvente de velocity (misma x y ancho)
     juce::Rectangle<float> cellBounds (int step) const;
-    int stepAt (juce::Point<float> p) const;
     bool isOn (int step) const;
+
+private:
+    int stepAt (juce::Point<float> p) const;
     void setStep (int step, bool on);
 
     std::array<juce::RangedAudioParameter*, numSteps> params {};
