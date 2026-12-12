@@ -10,10 +10,11 @@
 - **Squares follow a scale.** a1 is the root. Each file to the right and each rank upwards goes one scale degree higher, so h1 and a8 are the octave and h8 is two octaves up. The default is C major, from C3 to C5.
 - **21 seven-note scales.** The 7 Greek modes plus all the modes of harmonic minor and melodic minor, in any key. The ±1 semitone and ±12 octave buttons transpose live.
 - **16-step pattern.** It works like a classic step sequencer. On an active step the next move is played. On an inactive step the game waits and the previous note keeps sounding.
+- **Velocity envelope.** Draw the velocity of the 16 steps as an Ableton-style breakpoint envelope under the pattern: click to add a point, drag to move it, double-click to delete it, right-click for ready-made shapes.
 - **Synced to your DAW.** It follows play, stop and tempo. Speed goes from 1/4 to x4, with an optional triplet feel, and the game can start immediately or on the next bar.
 - **Resume or restart.** Press play and the game continues from the move where it stopped, wherever the playhead is, so you can bring it in halfway through a song. The **Restart** button (circular arrows) takes it back to the first move. When the game ends, the plugin stops sending MIDI.
 - **Resizable window.** The whole interface scales, and the size is saved with your project.
-- **Live board view.** The current move is shown on the board and highlighted in the PGN text.
+- **Live board view.** The current move is shown on the board and highlighted in the PGN text. The **Notes** button shows the note each square plays.
 - **Flip sides.** Reads the board from Black's side, which inverts the pitches.
 - **Split pieces into MIDI tracks.** Each piece type gets its own MIDI channel (pawns 1, rooks 2, knights 3, bishops 4, queen 5, king 6), so each one can play a different instrument.
 - **Drag MIDI.** Drag the whole game into your DAW as a `.mid` file. With split pieces enabled, the file has one track per piece.
@@ -22,7 +23,7 @@
   - Fixes small mistakes when exactly one legal move fits, and lists every correction.
   - The **Format** button rewrites the game as clean, standard PGN.
 - **Built-in legendary games**, including the Immortal Game, the Opera Game, Byrne vs Fischer (1956), Fischer vs Spassky (1972), Deep Blue vs Kasparov (1997), Kasparov vs Topalov (1999) and Carlsen vs Gukesh (2025).
-- **Saving and presets.** Save your own games, and save presets with the key, mode, pattern, speed and options. Your DAW project stores everything, including the game.
+- **Saving and presets.** Save your own games, and save presets with the key, mode, pattern, velocity envelope, speed and options. Your DAW project stores everything, including the game.
 
 ## Installation
 

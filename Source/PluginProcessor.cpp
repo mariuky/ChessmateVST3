@@ -24,6 +24,7 @@ ChessmateAudioProcessor::ChessmateAudioProcessor()
         stepParams[(size_t) i] = apvts.getRawParameterValue (stepParamId (i));
 
     game = std::make_shared<chess::Game>();
+    loadEnvelopeFromState();
 }
 
 const juce::StringArray& ChessmateAudioProcessor::speedNames()
@@ -255,7 +256,7 @@ void ChessmateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
                 const auto& ply = audioPlies[(size_t) plyIndex];
                 soundingNote = noteForSquare (ply.square);
                 soundingChannel = channelForPiece (ply.piece);
-                midi.addEvent (juce::MidiMessage::noteOn (soundingChannel, soundingNote, velocity), offset);
+                midi.addEvent (juce::MidiMessage::noteOn (soundingChannel, soundingNote, (juce::uint8) getStepVelocity (step)), offset);
                 uiPly = ++plyIndex;
             }
             else
@@ -270,7 +271,7 @@ void ChessmateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
 }
 
 //==============================================================================
-void ChessmateAudioProcessor::setPgnText (const juce::String& rawText)
+void ChessmateAudioProcessor::setPgnText (const juce::String& rawText, const juce::String& name)
 {
     // saltos de línea normalizados para que las posiciones coincidan con el editor de texto
     const auto text = rawText.replace ("\r\n", "\n").replaceCharacter ('\r', '\n');
@@ -291,6 +292,7 @@ void ChessmateAudioProcessor::setPgnText (const juce::String& rawText)
         const juce::ScopedLock sl (gameLock);
         game = std::move (parsed);
         pgnText = text;
+        gameName = name;
     }
     uiPly = 0;
     ++gameVersion;
@@ -308,6 +310,94 @@ std::shared_ptr<const chess::Game> ChessmateAudioProcessor::getGame() const
     return game;
 }
 
+juce::String ChessmateAudioProcessor::getGameName() const
+{
+    const juce::ScopedLock sl (gameLock);
+    return gameName;
+}
+
+void ChessmateAudioProcessor::setGameName (const juce::String& name)
+{
+    {
+        const juce::ScopedLock sl (gameLock);
+        gameName = name;
+    }
+    ++gameVersion;
+}
+
+//==============================================================================
+float ChessmateAudioProcessor::evaluateEnvelope (const Envelope& points, float x) noexcept
+{
+    if (points.empty())
+        return levelForVelocity (defaultVelocity);
+    if (x <= points.front().x)
+        return points.front().y;
+    if (x >= points.back().x)
+        return points.back().y;
+
+    for (size_t i = 1; i < points.size(); ++i)
+    {
+        const auto& a = points[i - 1];
+        const auto& b = points[i];
+        if (x < b.x)
+        {
+            const float span = b.x - a.x;
+            return span <= 0.0f ? b.y : a.y + (b.y - a.y) * (x - a.x) / span;
+        }
+    }
+    return points.back().y;
+}
+
+juce::String ChessmateAudioProcessor::envelopeToString (const Envelope& points)
+{
+    juce::StringArray parts;
+    for (auto& p : points)
+        parts.add (juce::String (p.x, 4) + "," + juce::String (p.y, 4));
+    return parts.joinIntoString (";");
+}
+
+ChessmateAudioProcessor::Envelope ChessmateAudioProcessor::envelopeFromString (const juce::String& text)
+{
+    Envelope points;
+    for (auto& part : juce::StringArray::fromTokens (text, ";", {}))
+    {
+        const auto xy = juce::StringArray::fromTokens (part, ",", {});
+        if (xy.size() == 2)
+            points.push_back ({ juce::jlimit (0.0f, 1.0f, xy[0].getFloatValue()),
+                                juce::jlimit (0.0f, 1.0f, xy[1].getFloatValue()) });
+    }
+    std::stable_sort (points.begin(), points.end(), [] (auto& a, auto& b) { return a.x < b.x; });
+    return points.empty() ? defaultEnvelope() : points;
+}
+
+ChessmateAudioProcessor::Envelope ChessmateAudioProcessor::getVelocityEnvelope() const
+{
+    return envelope;
+}
+
+void ChessmateAudioProcessor::setVelocityEnvelope (Envelope points, bool notifyHost)
+{
+    if (points.empty())
+        points = defaultEnvelope();
+    envelope = std::move (points);
+
+    // velocity de cada paso: la envolvente en el centro del paso
+    for (int i = 0; i < numSteps; ++i)
+        stepVelocities[(size_t) i] = velocityForLevel (evaluateEnvelope (envelope, ((float) i + 0.5f) / (float) numSteps));
+
+    apvts.state.setProperty ("velocityEnvelope", envelopeToString (envelope), nullptr);
+    ++envelopeVersion;
+
+    if (notifyHost)
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void ChessmateAudioProcessor::loadEnvelopeFromState()
+{
+    // presets antiguos sin envolvente: velocity fija (100)
+    setVelocityEnvelope (envelopeFromString (apvts.state.getProperty ("velocityEnvelope").toString()), false);
+}
+
 //==============================================================================
 void ChessmateAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
@@ -315,6 +405,8 @@ void ChessmateAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     {
         xml->createNewChildElement ("PGN")->addTextElement (getPgnText());
         xml->setAttribute ("uiWidth", editorWidth.load());
+        xml->setAttribute ("showNotes", showNotes.load());
+        xml->setAttribute ("gameName", getGameName());
         copyXmlToBinary (*xml, destData);
     }
 }
@@ -334,10 +426,14 @@ void ChessmateAudioProcessor::setStateInformation (const void* data, int sizeInB
         }
 
         editorWidth = xml->getIntAttribute ("uiWidth", editorWidth.load());
-        xml->removeAttribute ("uiWidth");
+        showNotes = xml->getBoolAttribute ("showNotes", showNotes.load());
+        const auto name = xml->getStringAttribute ("gameName");
+        for (auto* attribute : { "uiWidth", "showNotes", "gameName" })
+            xml->removeAttribute (attribute);
 
         apvts.replaceState (juce::ValueTree::fromXml (*xml));
-        setPgnText (pgn);
+        loadEnvelopeFromState();
+        setPgnText (pgn, name);
     }
 }
 
@@ -358,6 +454,7 @@ bool ChessmateAudioProcessor::loadPreset (const juce::File& file)
         if (xml->hasTagName (apvts.state.getType()))
         {
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
+            loadEnvelopeFromState();
             return true;
         }
     }
@@ -410,7 +507,7 @@ juce::File ChessmateAudioProcessor::exportMidiFile() const
         note = noteForSquare (p.to);
         channel = channelForPiece (p.piece);
         lastPiece = p.piece;
-        trackFor (lastPiece).addEvent (juce::MidiMessage::noteOn (channel, note, velocity), t);
+        trackFor (lastPiece).addEvent (juce::MidiMessage::noteOn (channel, note, (juce::uint8) getStepVelocity ((int) (k % numSteps))), t);
     }
 
     juce::MidiFile mf;
