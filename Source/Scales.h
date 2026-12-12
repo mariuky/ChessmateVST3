@@ -27,7 +27,7 @@ inline juce::StringArray rootNames()
     return { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 }
 
-// Semitonos sobre la tónica para un grado (0 = tónica, 7 = octava, 14 = dos octavas)
+// Semitonos sobre la tónica para un grado (0 = tónica, 7 = octava, 14 = dos octavas; negativo = por debajo)
 inline int semitonesForDegree (int mode, int degree) noexcept
 {
     static constexpr int parents[3][7] = {
@@ -39,9 +39,10 @@ inline int semitonesForDegree (int mode, int degree) noexcept
     mode = juce::jlimit (0, numModes - 1, mode);
     const auto& parent = parents[mode / 7];
     const int rot = mode % 7;
-    const int d = degree % 7;
+    const int octave = degree >= 0 ? degree / 7 : -((6 - degree) / 7);
+    const int d = degree - 7 * octave;
     const int interval = (parent[(d + rot) % 7] - parent[rot] + 12) % 12;
-    return interval + 12 * (degree / 7);
+    return interval + 12 * octave;
 }
 
 // a1 = grado 0. Cada columna y cada fila suben un grado: h1 = a8 = octava, h8 = dos octavas.

@@ -204,10 +204,10 @@ void testPlayback (ChessmateAudioProcessor& proc)
     check (proc.getCurrentPly() == 1 && ! events.empty() && events.back().second.getNoteNumber() == 72, "Restart durante la reproduccion: vuelve a 1. e4");
 
     // Flip sides: a1 suena como h8 (dos octavas) y viceversa
-    auto* flip = proc.apvts.getParameter ("flip");
-    flip->setValueNotifyingHost (1.0f);
+    auto* mapping = proc.apvts.getParameter ("mapping");
+    mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) mappings::flipSides));
     check (proc.noteForSquare (0) == 84 && proc.noteForSquare (63) == 60, "Flip sides: a1 = C5 (84), h8 = C3 (60)");
-    flip->setValueNotifyingHost (0.0f);
+    mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) mappings::normal));
 
     // Split channels: cada pieza a su canal
     auto* split = proc.apvts.getParameter ("split");
@@ -314,6 +314,100 @@ void testVelocityEnvelope (ChessmateAudioProcessor& proc)
     check (proc.getGameName() == juce::String::fromUTF8 (builtin::games[2].name) && proc.getShowNotes(), "Nombre de partida y Notes restaurados");
 }
 
+void testMappings (ChessmateAudioProcessor& proc)
+{
+    using namespace mappings;
+    check (scales::semitonesForDegree (0, -1) == -1 && scales::semitonesForDegree (0, -7) == -12
+           && scales::semitonesForDegree (0, -3) == -5, "Grados negativos: B2, C2, G2");
+    check (degreeForSquare (thirds, 8) == 2 && degreeForSquare (thirds, 63) == 21, "Thirds: a2 = 3a, h8 = 3 octavas");
+    check (degreeForSquare (fourths, 0) == -7 && degreeForSquare (fourths, 8) == -4, "Fourths: a1 = octava grave, a2 = 4a por encima");
+
+    // Square colour: claras = 1-3-5, oscuras = 2-4-6-7
+    bool colourOk = true;
+    for (int sq = 0; sq < 64; ++sq)
+    {
+        const int pc = ((degreeForSquare (squareColour, sq) % 7) + 7) % 7;
+        const bool light = (chess::fileOf (sq) + chess::rankOf (sq)) % 2 == 1;
+        colourOk = colourOk && (light == (pc == 0 || pc == 2 || pc == 4));
+    }
+    check (colourOk, "Square colour: claras = notas del acorde");
+
+    // Hilbert: recorre las 64 casillas y casillas consecutivas de la curva son vecinas en el tablero
+    std::array<int, 64> bySquare {};
+    for (int sq = 0; sq < 64; ++sq)
+        bySquare[(size_t) hilbertIndex (sq)] = sq;
+    bool hilbertOk = true;
+    for (int d = 1; d < 64; ++d)
+        hilbertOk = hilbertOk && std::abs (chess::fileOf (bySquare[(size_t) d]) - chess::fileOf (bySquare[(size_t) d - 1]))
+                                   + std::abs (chess::rankOf (bySquare[(size_t) d]) - chess::rankOf (bySquare[(size_t) d - 1])) == 1;
+    check (hilbertOk, "Hilbert: curva continua");
+
+    check (degreeForSquare (chordsPop, 0, 'P', 0) == 0 && degreeForSquare (chordsPop, 0, 'P', 1) == -3
+           && degreeForSquare (chordsPop, 0, 'P', 3) == 3, "Chords 1-5-6-4: raices por vuelta");
+    check (degreeForSquare (pieceRegister, 0, 'P') == 0 && degreeForSquare (pieceRegister, 0, 'N') == 7
+           && degreeForSquare (pieceRegister, 0, 'K') == 14, "Piece register: octava segun la pieza");
+    check (modeFor (material, 0, 1) == 3 && modeFor (material, 0, -2) == 1 && modeFor (material, 8, 2) == 8,
+           "Material: Jonico -> Lidio / Dorico; otras escalas sin cambio");
+
+    // Partida completa: rangos, Smooth sin saltos mayores de media octava, Motion dentro del rango
+    const auto game = chess::parsePgn (juce::String::fromUTF8 (builtin::games[0].pgn));
+    const auto infos = analyse (game);
+    bool smoothOk = true, motionOk = true;
+    for (size_t i = 0; i < infos.size(); ++i)
+    {
+        smoothOk = smoothOk && infos[i].smoothDegree >= 0 && infos[i].smoothDegree <= 14
+                   && (i == 0 || std::abs (infos[i].smoothDegree - infos[i - 1].smoothDegree) <= 4
+                       || infos[i - 1].smoothDegree <= 2 || infos[i - 1].smoothDegree >= 12); // vuelta de octava en los bordes
+        motionOk = motionOk && infos[i].motionDegree >= 0 && infos[i].motionDegree <= 14;
+    }
+    check (! infos.empty() && smoothOk, "Smooth: saltos de 4 grados como maximo (salvo en los bordes)");
+    check (motionOk, "Motion: dentro de dos octavas");
+    check (infos.size() > 2 && infos[0].motionDegree == 9, "Motion: 1. e4 sube dos grados");
+
+    for (int m = 0; m < numMappings; ++m)
+    {
+        const auto range = degreeRange (m);
+        bool inRange = true;
+        for (int sq = 0; sq < 64; ++sq)
+            for (const char piece : { 'P', 'N', 'B', 'R', 'Q', 'K' })
+                for (int chord = 0; chord < 4; ++chord)
+                {
+                    const int d = degreeForSquare (m, sq, piece, chord);
+                    inRange = inRange && d >= range.first && d <= range.second;
+                }
+        check (inRange, "Rango correcto: " + names()[m]);
+    }
+
+    // Proyectos antiguos con Flip sides activado -> modo Flip sides
+    auto* mapping = proc.apvts.getParameter ("mapping");
+    juce::MemoryBlock state;
+    proc.getStateInformation (state);
+    auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), (int) state.getSize());
+    if (auto* m = xml->getChildByAttribute ("id", "mapping"))
+        xml->removeChildElement (m, true);
+    auto* flip = xml->createNewChildElement ("PARAM");
+    flip->setAttribute ("id", "flip");
+    flip->setAttribute ("value", 1.0);
+    juce::MemoryBlock old;
+    juce::AudioProcessor::copyXmlToBinary (*xml, old);
+    proc.setStateInformation (old.getData(), (int) old.getSize());
+    check (proc.getMapping() == flipSides, "Estado antiguo con Flip sides: modo Flip sides");
+
+    // cada modo exporta la partida completa
+    for (int m = 0; m < numMappings; ++m)
+    {
+        mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) m));
+        juce::FileInputStream in (proc.exportMidiFile());
+        juce::MidiFile mf;
+        int ons = 0;
+        if (in.openedOk() && mf.readFrom (in) && mf.getNumTracks() > 0)
+            for (auto* e : *mf.getTrack (0))
+                ons += e->message.isNoteOn() ? 1 : 0;
+        check (ons == (int) proc.getGame()->plies.size(), "Exporta con " + names()[m]);
+    }
+    mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) thirds));
+}
+
 void snapshot (ChessmateAudioProcessor& proc, const juce::File& out)
 {
     std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
@@ -355,6 +449,7 @@ int main (int argc, char* argv[])
     testPlayback (proc);
     testExport (proc);
     testVelocityEnvelope (proc);
+    testMappings (proc);
 
     if (argc > 1)
         snapshot (proc, juce::File (juce::String (argv[1])));

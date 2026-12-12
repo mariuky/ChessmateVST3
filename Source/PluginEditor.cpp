@@ -231,14 +231,16 @@ ChessmateAudioProcessorEditor::ChessmateAudioProcessorEditor (ChessmateAudioProc
     tempoHeading.setText ("TEMPO", juce::dontSendNotification);
     optionsHeading.setText ("OPTIONS", juce::dontSendNotification);
 
-    flipButton.setTooltip ("Inverts the pitches: the board is read from Black's side (h8 = lowest note)");
+    // Modo de distribución de las notas en el tablero (Flip sides es uno de ellos)
+    mappingBox.addItemList (mappings::names(), 1);
+    mappingBox.onChange = [this] { mappingBox.setTooltip ("Note mapping: " + mappings::description (mappingBox.getSelectedItemIndex())); };
+    addAndMakeVisible (mappingBox);
+    mappingAttachment = std::make_unique<ComboAttachment> (p.apvts, "mapping", mappingBox);
+    mappingBox.onChange();
+
     splitButton.setTooltip ("Each piece on its own MIDI channel: pawns CH1, rooks CH2, knights CH3, bishops CH4, queen CH5, king CH6");
-    for (auto* b : { &flipButton, &splitButton })
-    {
-        b->setClickingTogglesState (true);
-        addAndMakeVisible (b);
-    }
-    flipAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "flip", flipButton);
+    splitButton.setClickingTogglesState (true);
+    addAndMakeVisible (splitButton);
     splitAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "split", splitButton);
 
     rootBox.addItemList (scales::rootNames(), 1);
@@ -419,7 +421,7 @@ void ChessmateAudioProcessorEditor::resized()
     r = row (30, 16);
     restartButton.setBounds (r.removeFromLeft (40));
     r.removeFromLeft (6);
-    flipButton.setBounds (r.removeFromLeft (110));
+    mappingBox.setBounds (r.removeFromLeft (150));
     r.removeFromLeft (6);
     splitButton.setBounds (r);
 
@@ -465,30 +467,32 @@ void ChessmateAudioProcessorEditor::timerCallback()
 
     const int t = processorRef.getTranspose();
     const int modeIndex = processorRef.getMode();
-    const int stamp = t * 100 + modeIndex;
+    const int mapping = processorRef.getMapping();
+    const int stamp = (t * 100 + modeIndex) * 100 + mapping;
     if (stamp != shownTranspose)
     {
         shownTranspose = stamp;
         rootBox.setSelectedId ((((t % 12) + 12) % 12) + 1, juce::dontSendNotification);
-        const int low = ChessmateAudioProcessor::baseNote + t;
-        const int high = low + scales::semitonesForDegree (modeIndex, 14);
+        const auto range = mappings::degreeRange (mapping);
+        const int low = processorRef.noteForDegree (range.first, modeIndex);
+        const int high = processorRef.noteForDegree (range.second, modeIndex);
         rangeLabel.setText (noteName (low) + utf8 (" – ") + noteName (high), juce::dontSendNotification);
     }
 }
 
 void ChessmateAudioProcessorEditor::updateNoteNames()
 {
-    // se recalculan solo si cambia la tonalidad, el modo o Flip sides
-    const bool flip = processorRef.apvts.getRawParameterValue ("flip")->load() > 0.5f;
-    const int stamp = ((processorRef.getTranspose() + 100) * 100 + processorRef.getMode()) * 2 + (flip ? 1 : 0);
-    if (stamp == shownNotesStamp)
-        return;
-
-    shownNotesStamp = stamp;
+    // Depende del modo de distribución, la tonalidad y, en algunos modos, del acorde o del material actual.
+    // Sin octava cuando esta depende de la jugada; vacío si el modo no decide la nota por casilla (Motion).
     std::array<juce::String, 64> names;
     for (int square = 0; square < 64; ++square)
-        names[(size_t) square] = noteName (processorRef.noteForSquare (square));
-    board.setNoteNames (names);
+    {
+        bool withOctave = true;
+        const int note = processorRef.displayNoteForSquare (square, withOctave);
+        if (note >= 0)
+            names[(size_t) square] = withOctave ? noteName (note) : juce::MidiMessage::getMidiNoteName (note, true, false, 3);
+    }
+    board.setNoteNames (names); // solo repinta si algo ha cambiado
 }
 
 void ChessmateAudioProcessorEditor::updateGameBoxText()
