@@ -116,3 +116,7 @@ JUCE/                    JUCE framework (git submodule)
 ## License
 
 Chessmate is open source. It uses JUCE under the **GNU AGPLv3** and chess pieces licensed **GPLv2+**, so the project is distributed under the **GNU AGPLv3**. See [LICENSE](LICENSE).
+
+## AI USE
+
+AI has been used to code the plugin following a 100% human design
