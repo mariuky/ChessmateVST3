@@ -31,6 +31,8 @@ import { PatternView } from './ui/pattern';
 import { EnvelopeView } from './ui/envelope';
 import { renderHelp } from './ui/help';
 
+declare const __REPOSITORY_URL__: string;
+
 //==============================================================================
 // DOM helpers
 function byId<T extends HTMLElement> (id: string): T
@@ -50,6 +52,7 @@ const notesButton = byId<HTMLButtonElement> ('notesButton');
 const helpButton = byId<HTMLButtonElement> ('helpButton');
 const playButton = byId<HTMLButtonElement> ('playButton');
 const bpmInput = byId<HTMLInputElement> ('bpmInput');
+const repositoryLink = byId<HTMLAnchorElement> ('repositoryLink');
 
 const patternCanvas = byId<HTMLCanvasElement> ('patternCanvas');
 const envelopeCanvas = byId<HTMLCanvasElement> ('envelopeCanvas');
@@ -189,6 +192,22 @@ function clampInt (value: number, low: number, high: number): number
 {
     const n = Math.round (Number.isFinite (value) ? value : low);
     return Math.max (low, Math.min (high, n));
+}
+
+function resolveRepositoryUrl (): string
+{
+    const host = window.location.hostname.toLowerCase ();
+    if (host.endsWith ('.github.io'))
+    {
+        const owner = host.slice (0, -'.github.io'.length);
+        if (owner.length > 0)
+        {
+            const segment = window.location.pathname.split ('/').filter (part => part.length > 0)[0];
+            const repo = segment !== undefined ? decodeURIComponent (segment) : `${owner}.github.io`;
+            return `https://github.com/${owner}/${repo}`;
+        }
+    }
+    return __REPOSITORY_URL__;
 }
 
 function sanitizeState (candidate: Partial<AppState> | null): AppState
@@ -1193,6 +1212,8 @@ function fitToWindow (): void
 
 function init (): void
 {
+    repositoryLink.href = resolveRepositoryUrl ();
+
     populateSelects ();
     renderHelp (helpText);
     refreshPresetList ();
