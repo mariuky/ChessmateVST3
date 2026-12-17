@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chessmate</title>
+    <link rel="icon" href="./icon.svg" />
+  </head>
+  <body>
+    <div id="viewport">
+      <div id="app" class="app">
+        <header class="topbar">
+          <select id="presetBox" class="combo preset-box" title="Load preset..."></select>
+          <button id="savePresetButton" class="btn" title="Save preset">Save</button>
+          <button id="notesButton" class="btn toggle" title="Shows the note each square plays">Notes</button>
+          <button id="helpButton" class="btn help-btn" title="Help">?</button>
+          <button id="playButton" class="btn play-btn" title="Play / Pause (Space)">▶ Play</button>
+          <label class="bpm-control" title="Tempo in BPM">
+            <span>BPM</span>
+            <input id="bpmInput" type="number" min="20" max="300" step="1" value="120" />
+          </label>
+          <div class="title">CHESSMATE</div>
+        </header>
+
+        <div class="content">
+          <canvas id="patternCanvas" class="pattern" width="2008" height="88"></canvas>
+          <canvas id="envelopeCanvas" class="envelope" width="2008" height="136"></canvas>
+
+          <div class="main">
+            <div id="board" class="board" aria-label="Chess board"></div>
+
+            <div class="right">
+              <div class="row game-row">
+                <select id="gameBox" class="combo game-box" title="Load game..."></select>
+                <button id="saveGameButton" class="btn" title="Save game">Save</button>
+              </div>
+
+              <div class="pgn-wrap" id="pgnWrap">
+                <pre id="pgnBackdrop" class="pgn-backdrop" aria-hidden="true"></pre>
+                <textarea
+                  id="pgnEditor"
+                  class="pgn-editor"
+                  placeholder="Paste a PGN game here..."
+                  spellcheck="false"
+                  wrap="soft"
+                ></textarea>
+              </div>
+
+              <div id="statusLabel" class="status"></div>
+
+              <div class="row button-row">
+                <button id="copyButton" class="btn">Copy</button>
+                <button id="pasteButton" class="btn">Paste</button>
+                <button id="clearButton" class="btn">Clear</button>
+                <button
+                  id="formatButton"
+                  class="btn"
+                  title="Rewrites the text as clean, standard PGN (with corrections applied)"
+                >
+                  Format
+                </button>
+              </div>
+
+              <div class="heading">KEY</div>
+              <div class="row key-row">
+                <select id="rootBox" class="combo root-box"></select>
+                <select id="modeBox" class="combo mode-box"></select>
+              </div>
+
+              <div class="row transpose-row">
+                <button id="downOctave" class="btn transpose-btn">-12</button>
+                <button id="downSemi" class="btn transpose-btn">-1 st</button>
+                <div id="rangeLabel" class="range-label"></div>
+                <button id="upSemi" class="btn transpose-btn">+1 st</button>
+                <button id="upOctave" class="btn transpose-btn">+12</button>
+              </div>
+
+              <div class="heading">TEMPO</div>
+              <div class="row tempo-row">
+                <select id="speedBox" class="combo speed-box"></select>
+                <button id="tripletButton" class="btn toggle triplet-btn" title="Triplets: 3 steps in the time of 2">
+                  Triplets
+                </button>
+                <select id="startBox" class="combo start-box"></select>
+              </div>
+
+              <div class="heading">OPTIONS</div>
+              <div class="row options-row">
+                <button id="restartButton" class="btn restart-btn" title="Restart: back to the first move"></button>
+                <select id="mappingBox" class="combo mapping-box"></select>
+                <button
+                  id="splitButton"
+                  class="btn toggle split-btn"
+                  title="Each piece on its own MIDI channel: pawns CH1, rooks CH2, knights CH3, bishops CH4, queen CH5, king CH6"
+                >
+                  Split pieces into MIDI tracks
+                </button>
+              </div>
+
+              <button
+                id="dragMidi"
+                class="drag-midi"
+                title="Click or drag to export the game as a .mid file"
+                draggable="true"
+              >
+                DRAG MIDI
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="helpOverlay" class="help-overlay hidden">
+          <div class="help-panel">
+            <div class="help-header">
+              <span>HELP</span>
+              <button id="helpCloseButton" class="btn">Close</button>
+            </div>
+            <div id="helpText" class="help-text"></div>
+          </div>
+        </div>
+
+        <div id="contextMenu" class="context-menu hidden"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
