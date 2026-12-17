@@ -27,14 +27,16 @@ Chessmate turns a chess game into a melody. Every move (White's and Black's) is 
 • -1 st / +1 st change the root by one semitone; -12 / +12 move one octave down or up. Changes apply live, from the next note.
 
 # PATTERN (16 STEPS)
-• Click a box to switch it on or off; drag to paint several in a row.
+• Click or tap a box to switch it on or off; drag to paint several in a row. The canvas captures touch drags so the page does not scroll.
+• Keyboard: Tab to the pattern. Left/Right choose a step (Up/Down jump a beat, Home/End go to the ends); Space or Enter switch the focused step on or off. A live region announces the step state.
 • On an active step the next move is played. On an inactive step the game waits and the previous note keeps sounding.
 • Every note lasts until the next one starts.
 
 # VELOCITY ENVELOPE
 • The panel under the pattern sets the velocity of each step, like an automation envelope in Ableton Live. The bar under each step shows the velocity it plays.
-• Click to add a point and drag it to move it; hold Shift while dragging for fine adjustment. Double-click a point to delete it.
-• Right-click for ready-made shapes: flat, ramp up, ramp down and an accent on every beat.
+• Click or tap to add a point and drag it to move it; hold Shift while dragging for fine adjustment. On touch screens the points have generous hit areas. Double-click (or double-tap on touch) an existing point to delete it.
+• Shapes: on touch devices, use the Shapes button in the top bar (click/tap, or Enter/Space when focused), or right-click the envelope. On desktop, right-click the envelope or press the Menu key on the focused envelope. In the menu use Up/Down and Enter, Home/End, and Escape/Tab to close. Ready-made shapes: flat, ramp up, ramp down and an accent on every beat.
+• Keyboard: Tab to the envelope. Left/Right select a point, Up/Down change its velocity by 1 (Shift: 10), Shift+Left/Right move it in time, Enter/Space add a point, Delete/Backspace remove it, and the Menu key opens the shapes menu.
 • The envelope is saved with presets.
 
 # TEMPO & PLAYBACK IN THE BROWSER

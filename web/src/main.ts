@@ -92,6 +92,22 @@ const helpOverlay = byId<HTMLDivElement> ('helpOverlay');
 const helpCloseButton = byId<HTMLButtonElement> ('helpCloseButton');
 const helpText = byId<HTMLDivElement> ('helpText');
 const contextMenu = byId<HTMLDivElement> ('contextMenu');
+const shapesButton = byId<HTMLButtonElement> ('shapesButton');
+const srStatus = byId<HTMLDivElement> ('srStatus');
+
+function announce (message: string): void
+{
+    // Clear first so repeated identical announcements are still spoken.
+    if (srStatus.textContent === message)
+    {
+        srStatus.textContent = '';
+        window.setTimeout (() => { srStatus.textContent = message; }, 20);
+    }
+    else
+    {
+        srStatus.textContent = message;
+    }
+}
 
 //==============================================================================
 // Constants & types
@@ -275,6 +291,7 @@ const patternView = new PatternView (patternCanvas, {
         saveState();
         envelopeView.refresh();
     },
+    onAnnounce: announce,
 });
 
 engine = new SequencerEngine ({
@@ -285,7 +302,7 @@ engine = new SequencerEngine ({
     onPlayingChange: updatePlayButton,
 });
 
-const envelopeView = new EnvelopeView (envelopeCanvas, appEl, contextMenu, {
+const envelopeView = new EnvelopeView (envelopeCanvas, appEl, contextMenu, shapesButton, {
     getEnvelope: () => state.envelope,
     setEnvelope: (points, _notify) =>
     {
@@ -295,6 +312,8 @@ const envelopeView = new EnvelopeView (envelopeCanvas, appEl, contextMenu, {
     },
     getSteps: () => state.steps,
     getCurrentStep: () => engine.getUI ().currentStep,
+    getPatternHeight: () => patternCanvas.clientHeight || 44,
+    onAnnounce: announce,
 });
 
 //==============================================================================
@@ -1060,6 +1079,294 @@ bpmInput.addEventListener ('input', () =>
 
 boardEl.addEventListener ('contextmenu', event => event.preventDefault ());
 
+// On touch devices in landscape compact mode the page itself does not scroll:
+// the right-hand panel does. Let vertical swipes over the board drive that
+// panel's scroll, with a small momentum tail after the finger lifts, and let a
+// downward pull at the top of the panel (or on the board) refresh the page,
+// like mobile browsers do.
+const landscapeTouch = window.matchMedia (
+    '(orientation: landscape) and (hover: none) and (pointer: coarse) and (max-width: 900px), ' +
+    '(orientation: landscape) and (hover: none) and (pointer: coarse) and (max-width: 1100px) and (max-height: 560px)');
+
+const pullRefreshEl = byId<HTMLDivElement> ('pullRefresh');
+const pullRefreshLabel = byId<HTMLSpanElement> ('pullRefreshLabel');
+const PULL_REFRESH_THRESHOLD = 64;
+const PULL_REFRESH_MAX = 96;
+const PULL_REFRESH_RESISTANCE = 0.6;
+
+let boardSwipePointer: number | null = null;
+let boardSwipeLastY = 0;
+let boardSwipeLastTime = 0;
+let boardSwipeVelocity = 0;
+let boardMomentumFrame = 0;
+let boardPullRaw = 0;
+
+let rightPullTouchId: number | null = null;
+let rightPullStartY = 0;
+
+let pullDistance = 0;
+let pullRefreshTriggered = false;
+
+function updatePullRefresh (rawDistance: number): void
+{
+    pullDistance = Math.min (PULL_REFRESH_MAX, Math.max (0, rawDistance * PULL_REFRESH_RESISTANCE));
+    pullRefreshEl.classList.add ('active');
+    pullRefreshEl.classList.remove ('refreshing');
+    pullRefreshEl.classList.toggle ('ready', pullDistance >= PULL_REFRESH_THRESHOLD);
+    pullRefreshEl.style.height = `${pullDistance.toFixed (1)}px`;
+    pullRefreshLabel.textContent = pullDistance >= PULL_REFRESH_THRESHOLD
+        ? 'Release to refresh'
+        : 'Pull to refresh';
+}
+
+function resetPullRefresh (): void
+{
+    pullDistance = 0;
+    pullRefreshEl.classList.remove ('active', 'ready', 'refreshing');
+    pullRefreshEl.style.height = '0px';
+    pullRefreshLabel.textContent = 'Pull to refresh';
+}
+
+function triggerPullRefresh (): void
+{
+    if (pullRefreshTriggered)
+        return;
+    pullRefreshTriggered = true;
+    pullDistance = 0;
+    pullRefreshEl.classList.remove ('active', 'ready');
+    pullRefreshEl.classList.add ('refreshing');
+    pullRefreshEl.style.height = '30px';
+    pullRefreshLabel.textContent = 'Refreshing…';
+    window.setTimeout (() => window.location.reload (), 180);
+}
+
+function stopBoardMomentum (): void
+{
+    if (boardMomentumFrame !== 0)
+    {
+        cancelAnimationFrame (boardMomentumFrame);
+        boardMomentumFrame = 0;
+    }
+}
+
+function findTouch (list: TouchList, id: number): Touch | null
+{
+    for (let i = 0; i < list.length; i++)
+    {
+        if (list[i].identifier === id)
+            return list[i];
+    }
+    return null;
+}
+
+boardEl.addEventListener ('pointerdown', event =>
+{
+    if (!landscapeTouch.matches || event.pointerType !== 'touch' || !event.isPrimary)
+        return;
+    stopBoardMomentum ();
+    boardSwipePointer = event.pointerId;
+    boardSwipeLastY = event.clientY;
+    boardSwipeLastTime = performance.now ();
+    boardSwipeVelocity = 0;
+    boardPullRaw = 0;
+    if (pullDistance > 0)
+        resetPullRefresh ();
+    try
+    {
+        boardEl.setPointerCapture (event.pointerId);
+    }
+    catch
+    {
+        // Pointer capture is best-effort.
+    }
+});
+
+boardEl.addEventListener ('pointermove', event =>
+{
+    if (boardSwipePointer !== event.pointerId)
+        return;
+    const now = performance.now ();
+    const dy = boardSwipeLastY - event.clientY;
+    const dt = Math.max (1, now - boardSwipeLastTime);
+    const before = rightEl.scrollTop;
+    rightEl.scrollTop += dy;
+    const applied = rightEl.scrollTop - before;
+    const unused = dy - applied;
+    if (unused < -0.01)
+    {
+        boardPullRaw += -unused;
+        updatePullRefresh (boardPullRaw);
+        boardSwipeVelocity = 0;
+    }
+    else
+    {
+        if (boardPullRaw > 0 || pullDistance > 0)
+        {
+            boardPullRaw = 0;
+            resetPullRefresh ();
+        }
+        boardSwipeVelocity = dy / dt;
+    }
+    boardSwipeLastY = event.clientY;
+    boardSwipeLastTime = now;
+    event.preventDefault ();
+});
+
+function endBoardSwipe (event: PointerEvent): void
+{
+    if (boardSwipePointer !== event.pointerId)
+        return;
+    boardSwipePointer = null;
+    if (pullDistance > 0)
+    {
+        if (event.type === 'pointerup' && pullDistance >= PULL_REFRESH_THRESHOLD)
+        {
+            boardPullRaw = 0;
+            triggerPullRefresh ();
+            return;
+        }
+        boardPullRaw = 0;
+        resetPullRefresh ();
+        return;
+    }
+    boardPullRaw = 0;
+    if (Math.abs (boardSwipeVelocity) < 0.05)
+        return;
+
+    let velocity = Math.max (-4, Math.min (4, boardSwipeVelocity));
+    let last = performance.now ();
+    const step = (now: number): void =>
+    {
+        const dt = Math.min (32, Math.max (1, now - last));
+        last = now;
+        const before = rightEl.scrollTop;
+        rightEl.scrollTop += velocity * dt;
+        if (rightEl.scrollTop === before)
+        {
+            boardMomentumFrame = 0;
+            return;
+        }
+        velocity *= Math.pow (0.94, dt / 16.67);
+        if (Math.abs (velocity) > 0.02 && boardSwipePointer === null)
+            boardMomentumFrame = requestAnimationFrame (step);
+        else
+            boardMomentumFrame = 0;
+    };
+    boardMomentumFrame = requestAnimationFrame (step);
+}
+
+boardEl.addEventListener ('pointerup', endBoardSwipe);
+boardEl.addEventListener ('pointercancel', endBoardSwipe);
+boardEl.addEventListener ('lostpointercapture', event =>
+{
+    if (boardSwipePointer === event.pointerId)
+        endBoardSwipe (event);
+});
+
+// Pull-to-refresh for downward swipes starting inside the right panel. The
+// interactive canvases and draggable export handle their own touch gestures.
+function isRightPullBlockedTarget (target: EventTarget | null): boolean
+{
+    return target instanceof Element
+        && target.closest ('canvas, [draggable="true"]') !== null;
+}
+
+function finishRightPull (cancelled: boolean): void
+{
+    if (rightPullTouchId === null)
+        return;
+    rightPullTouchId = null;
+    if (!cancelled && pullDistance >= PULL_REFRESH_THRESHOLD)
+    {
+        triggerPullRefresh ();
+        return;
+    }
+    if (pullDistance > 0)
+        resetPullRefresh ();
+}
+
+rightEl.addEventListener ('touchstart', event =>
+{
+    if (!landscapeTouch.matches || pullRefreshTriggered || event.touches.length !== 1)
+        return;
+    if (isRightPullBlockedTarget (event.target))
+        return;
+    const touch = event.touches[0];
+    rightPullTouchId = touch.identifier;
+    rightPullStartY = touch.clientY;
+}, { passive: true });
+
+rightEl.addEventListener ('touchmove', event =>
+{
+    if (rightPullTouchId === null)
+        return;
+    if (pullRefreshTriggered || !landscapeTouch.matches)
+    {
+        rightPullTouchId = null;
+        resetPullRefresh ();
+        return;
+    }
+    const touch = findTouch (event.touches, rightPullTouchId);
+    if (touch === null)
+        return;
+    if (event.touches.length > 1)
+    {
+        rightPullTouchId = null;
+        resetPullRefresh ();
+        return;
+    }
+    if (rightEl.scrollTop > 0)
+    {
+        // Native scrolling is still bringing the panel back to the top; once
+        // it reaches 0, any further downward drag starts the pull gesture.
+        rightPullStartY = touch.clientY;
+        if (pullDistance > 0)
+            resetPullRefresh ();
+        return;
+    }
+    const deltaY = touch.clientY - rightPullStartY;
+    if (deltaY <= 0)
+    {
+        if (pullDistance > 0)
+            resetPullRefresh ();
+        return;
+    }
+    if (deltaY > 4)
+    {
+        updatePullRefresh (deltaY - 4);
+        if (event.cancelable)
+            event.preventDefault ();
+    }
+}, { passive: false });
+
+rightEl.addEventListener ('touchend', event =>
+{
+    if (rightPullTouchId === null)
+        return;
+    let ended = false;
+    for (const touch of Array.from (event.changedTouches))
+    {
+        if (touch.identifier === rightPullTouchId)
+        {
+            ended = true;
+            break;
+        }
+    }
+    if (ended)
+        finishRightPull (false);
+}, { passive: true });
+
+rightEl.addEventListener ('touchcancel', () => finishRightPull (true), { passive: true });
+
+landscapeTouch.addEventListener ('change', () =>
+{
+    if (landscapeTouch.matches)
+        return;
+    rightPullTouchId = null;
+    boardPullRaw = 0;
+    resetPullRefresh ();
+});
+
 gameBox.addEventListener ('change', loadGameFromList);
 saveGameButton.addEventListener ('click', saveGame);
 
@@ -1181,12 +1488,16 @@ document.addEventListener ('keydown', event =>
         || target.isContentEditable
     );
 
+    if (event.defaultPrevented)
+        return;
     if (event.key === 'Escape' && !helpOverlay.classList.contains ('hidden'))
     {
         helpOverlay.classList.add ('hidden');
         return;
     }
-    if (event.code === 'Space' && !typing && helpOverlay.classList.contains ('hidden'))
+    const interactive = target !== null && target.closest (
+        'button, a, input, select, textarea, canvas, [role="menuitem"], [contenteditable="true"]') !== null;
+    if (event.code === 'Space' && !typing && !interactive && helpOverlay.classList.contains ('hidden'))
     {
         event.preventDefault ();
         togglePlayback ();
@@ -1196,8 +1507,23 @@ document.addEventListener ('keydown', event =>
 //==============================================================================
 // Layout scaling
 
+// Keep in sync with the compact layout media query in styles.css.
+const compactLayout = window.matchMedia (
+    '(max-width: 900px), (max-width: 1100px) and (max-height: 560px)');
+
 function fitToWindow (): void
 {
+    // On phones, small tablets and short landscape screens the CSS switches to
+    // a stacked, scrollable layout, so the fixed design surface must not be
+    // scaled down any more.
+    if (compactLayout.matches)
+    {
+        appEl.style.transform = '';
+        viewportEl.style.width = '';
+        viewportEl.style.height = '';
+        return;
+    }
+
     const width = window.innerWidth;
     const height = window.innerHeight;
     const scale = Math.min (width / 1036, height / 796, 1.35);
@@ -1224,6 +1550,7 @@ function init (): void
 
     fitToWindow ();
     window.addEventListener ('resize', fitToWindow);
+    compactLayout.addEventListener ('change', fitToWindow);
 
     // Parse initial game and show it.
     game = parsePgn (state.pgnText);
