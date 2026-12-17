@@ -143,6 +143,36 @@ body {
   appearance: textfield;
 }
 
+.repo-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  box-sizing: border-box;
+  background: #45423e;
+  border-radius: 5px;
+  color: #fff;
+  text-decoration: none;
+  transition: filter 0.08s, background 0.08s;
+}
+
+.repo-link:hover {
+  filter: brightness(1.18);
+}
+
+.repo-link:active {
+  background: #628f38;
+  transform: translateY(0.5px);
+}
+
+.repo-link:focus-visible {
+  outline: 2px solid rgba(129, 182, 76, 0.7);
+  outline-offset: 1px;
+}
+
 .title {
   margin-left: auto;
   font-size: 26px;
