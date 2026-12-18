@@ -869,6 +869,13 @@ button:focus-visible {
   color: #e8e6e3;
 }
 
+.help-credit {
+  margin: 0 14px 0 auto;
+  font-size: 14px;
+  font-weight: 400;
+  color: #81b64c;
+}
+
 .help-header .btn {
   width: 90px;
   height: 30px;
