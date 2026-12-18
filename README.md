@@ -60,6 +60,13 @@ Rescan plugins in your DAW. Chessmate shows up as an **instrument** that outputs
 
 Click **?** in the plugin for the full guide.
 
+## Web version
+
+A browser version is available in [`web/`](web/). It ports the same UI and musical engine, runs with a built-in Web Audio synth, and can export MIDI.
+
+- Demo (GitHub Pages): https://mariuky.github.io/ChessmateVST3/ (after enabling **Settings → Pages → Source: GitHub Actions**)
+- Local run / details: [`web/README.md`](web/README.md)
+
 ## Building from source
 
 Requirements:
