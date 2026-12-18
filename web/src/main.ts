@@ -1561,11 +1561,11 @@ function fitToWindow (): void
 
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const scale = Math.min (width / 1036, height / 796, 1.35);
+    const scale = Math.min (width / 1036, height / 820, 1.35);
     const safeScale = Math.max (0.2, scale);
     appEl.style.transform = `scale(${safeScale})`;
     viewportEl.style.width = `${Math.round (1036 * safeScale)}px`;
-    viewportEl.style.height = `${Math.round (796 * safeScale)}px`;
+    viewportEl.style.height = `${Math.round (820 * safeScale)}px`;
 }
 
 //==============================================================================

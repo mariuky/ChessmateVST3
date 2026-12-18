@@ -751,7 +751,7 @@ export class EnvelopeView
     {
         const appRect = this.app.getBoundingClientRect();
         const layoutWidth = this.app.offsetWidth || 1036;
-        const layoutHeight = this.app.offsetHeight || 796;
+        const layoutHeight = this.app.offsetHeight || 820;
         const scale = appRect.width / layoutWidth || 1;
         const menuWidth = this.menu.offsetWidth || 200;
         const menuHeight = this.menu.offsetHeight || 160;

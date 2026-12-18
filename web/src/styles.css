@@ -1,6 +1,6 @@
 /* =========================================================
    Chessmate — browser port styling
-   Design surface: 1036 x 796 (padding 16px -> content 1004 x 764)
+   Design surface: 1036 x 820 (padding 16px -> content 1004 x 788)
    ========================================================= */
 
 *,
@@ -42,7 +42,7 @@ body {
 
 #app {
   width: 1036px;
-  height: 796px;
+  height: 820px;
   transform-origin: top left;
   position: relative;
   overflow: hidden;
@@ -220,7 +220,7 @@ body {
   margin-top: 14px;
   display: grid;
   grid-template-columns: 582px minmax(0, 1fr);
-  grid-template-rows: auto auto 582px;
+  grid-template-rows: auto auto 582px 24px;
   column-gap: 20px;
 }
 
@@ -869,13 +869,6 @@ button:focus-visible {
   color: #e8e6e3;
 }
 
-.help-credit {
-  margin: 0 14px 0 auto;
-  font-size: 14px;
-  font-weight: 400;
-  color: #81b64c;
-}
-
 .help-header .btn {
   width: 90px;
   height: 30px;
@@ -908,6 +901,23 @@ button:focus-visible {
 .help-text p {
   margin: 0 0 6px;
   white-space: pre-wrap;
+}
+
+/* ---------- credit ---------- */
+
+.credit {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  align-self: end;
+  flex: none;
+  font-size: 14px;
+  line-height: 16px;
+  text-align: center;
+  color: #9e9b98;
+}
+
+.credit a {
+  color: #81b64c;
 }
 
 /* ---------- context menu ---------- */
@@ -988,7 +998,7 @@ button:focus-visible {
 /* =========================================================
    Responsive layout
    Phones, small tablets and short landscape screens get a
-   stacked, scrollable layout instead of the scaled 1036x796
+   stacked, scrollable layout instead of the scaled 1036x820
    design surface. Keep the media query in sync with
    compactLayout in src/main.ts.
    ========================================================= */
@@ -1235,9 +1245,15 @@ button:focus-visible {
 
   .drag-midi {
     height: 46px;
-    margin-bottom: 24px;
+    margin-bottom: 14px;
     font-size: 19px;
     touch-action: manipulation;
+  }
+
+  .credit {
+    order: 5;
+    align-self: center;
+    padding-bottom: 12px;
   }
 
   #helpOverlay.help-overlay {
