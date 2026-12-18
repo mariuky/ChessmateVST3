@@ -7,7 +7,7 @@ Web Audio synth, so no DAW or VST3 host is required.
 
 ## Demo
 
-Live demo on GitHub Pages: **https://rvf1-k.github.io/ChessmateVST3/**
+Live demo on GitHub Pages: **https://mariuky.github.io/ChessmateVST3/**
 
 ## Run locally
 
@@ -17,12 +17,12 @@ Requires Node.js 20 or newer (tested with Node.js 24).
 cd web
 npm install
 npm run build
-npm start        # serves dist/ on http://0.0.0.0:5173 (override with PORT / HOST)
+npm start        # serves dist/ on http://127.0.0.1:5173 (override with PORT / HOST)
 ```
 
-Open <http://localhost:5173/>. The server binds to `0.0.0.0` so a reverse proxy on the
-same machine can reach it. For development with hot reload use `npm run dev` (also on
-`0.0.0.0:5173`).
+Open <http://localhost:5173/>. The server binds to `127.0.0.1` by default, so only this
+machine can reach it; set `HOST=0.0.0.0` to expose it to the network. For development with
+hot reload use `npm run dev` (which listens on `0.0.0.0:5173`).
 
 ## Features
 
@@ -55,3 +55,7 @@ Pages configured. The site is then published at
 npm test          # vitest: 46 tests for chess core, mappings, envelope and MIDI exporter
 npm run build     # type-check and production bundle
 ```
+
+## Créditos
+
+Versión web aportada por [rvf1-k](https://github.com/rvf1-k) (PR #1).

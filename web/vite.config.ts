@@ -22,7 +22,7 @@ function detectRepositoryUrl(): string {
   if (githubRepository && githubRepository.includes('/'))
     return `https://github.com/${githubRepository}`;
 
-  return 'https://github.com/rvf1-k/ChessmateVST3';
+  return 'https://github.com/mariuky/ChessmateVST3';
 }
 
 export default defineConfig({

@@ -1,5 +1,5 @@
 // Tiny zero-dependency static server for the production build.
-// Binds to 0.0.0.0 so localhost and reverse proxies can reach it.
+// Binds to 127.0.0.1 by default (this machine only); set HOST to listen elsewhere.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname (fileURLToPath (import.meta.url));
 const distDir = path.join (__dirname, 'dist');
-const host = process.env.HOST || '0.0.0.0';
+const host = process.env.HOST || '127.0.0.1';
 const port = Number (process.env.PORT || 5173);
 
 const mimeTypes = {
@@ -28,7 +28,7 @@ const server = http.createServer ((req, res) =>
     {
         const requestPath = decodeURIComponent (new URL (req.url || '/', 'http://localhost').pathname);
         let filePath = path.normalize (path.join (distDir, requestPath));
-        if (!filePath.startsWith (distDir))
+        if (!(filePath === distDir || filePath.startsWith (distDir + path.sep)))
         {
             res.writeHead (403);
             res.end ('Forbidden');
@@ -54,8 +54,9 @@ const server = http.createServer ((req, res) =>
     }
     catch (error)
     {
+        console.error (error);
         res.writeHead (500, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end ('Server error: ' + error.message);
+        res.end ('Server error');
     }
 });
 
