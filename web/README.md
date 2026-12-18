@@ -29,7 +29,7 @@ hot reload use `npm run dev` (which listens on `0.0.0.0:5173`).
 - Game input: forgiving PGN parser matching the plugin (glued moves, figurines, long
   notation, castling variants, annotations, automatic corrections and formatting), plus
   built-in legendary games and games saved in `localStorage`.
-- Music controls: 21 scales with live root/octave transposition, 12 note mappings,
+- Music controls: 21 scales with live root/octave transposition, 20 note mappings,
   16-step pattern, editable velocity envelope with ready-made shapes, speed (1/4 to x4),
   triplets, start immediately / start on next bar, and split pieces into MIDI tracks.
 - Browser playback: **Play / Pause** (button or Space) and **BPM** control driven by the

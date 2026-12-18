@@ -8,6 +8,8 @@ import {
     degreeForPly,
     description as mappingDescription,
     Mapping,
+    chordProgressions,
+    isChords,
     names as mappingNames,
     numMappings,
     squareFixesOctave,
@@ -85,6 +87,7 @@ const startBox = byId<HTMLSelectElement> ('startBox');
 
 const restartButton = byId<HTMLButtonElement> ('restartButton');
 const mappingBox = byId<HTMLSelectElement> ('mappingBox');
+const chordBox = byId<HTMLSelectElement> ('chordBox');
 const splitButton = byId<HTMLButtonElement> ('splitButton');
 const dragMidi = byId<HTMLButtonElement> ('dragMidi');
 
@@ -814,11 +817,26 @@ function formatRangeAndRoot (): void
     rangeLabel.textContent = `${noteName (low)} – ${noteName (high)}`;
 }
 
+// "Chords" is a single entry in the mapping dropdown; the progression is chosen in a second one
+const chordsValue = 'chords';
+
+function syncMappingBoxes (): void
+{
+    const chords = isChords (state.mapping);
+    const title = 'Note mapping: ' + mappingDescription (state.mapping);
+    mappingBox.value = chords ? chordsValue : String (state.mapping);
+    mappingBox.title = title;
+    mappingBox.classList.toggle ('with-chords', chords);
+    chordBox.hidden = ! chords;
+    chordBox.title = title;
+    if (chords)
+        chordBox.value = String (state.mapping);
+}
+
 function syncControlsFromState (): void
 {
     modeBox.value = String (state.mode);
-    mappingBox.value = String (state.mapping);
-    mappingBox.title = 'Note mapping: ' + mappingDescription (state.mapping);
+    syncMappingBoxes ();
     speedBox.value = String (state.speedIndex);
     startBox.value = state.startNextBar ? '1' : '0';
     tripletButton.classList.toggle ('active', state.triplet);
@@ -872,10 +890,19 @@ function populateSelects (): void
     const mapNames = mappingNames ();
     for (let i = 0; i < mapNames.length; i++)
     {
+        if (isChords (i) && i !== Mapping.chordsPop)
+            continue;
         const opt = document.createElement ('option');
-        opt.value = String (i);
-        opt.textContent = mapNames[i];
+        opt.value = isChords (i) ? chordsValue : String (i);
+        opt.textContent = isChords (i) ? 'Chords' : mapNames[i];
         mappingBox.appendChild (opt);
+    }
+    for (const { mapping } of chordProgressions)
+    {
+        const opt = document.createElement ('option');
+        opt.value = String (mapping);
+        opt.textContent = mapNames[mapping].replace ('Chords ', '');
+        chordBox.appendChild (opt);
     }
 }
 
@@ -1437,15 +1464,23 @@ restartButton.addEventListener ('click', () =>
     engine.restart ();
 });
 
-mappingBox.addEventListener ('change', () =>
+function setMapping (mapping: number): void
 {
-    state.mapping = clampInt (Number (mappingBox.value), 0, numMappings - 1);
-    mappingBox.title = 'Note mapping: ' + mappingDescription (state.mapping);
+    state.mapping = clampInt (mapping, 0, numMappings - 1);
+    syncMappingBoxes ();
     formatRangeAndRoot ();
     lastNoteSignature = '';
     handleEngineUpdate (engine.getUI ());
     saveState ();
+}
+
+mappingBox.addEventListener ('change', () =>
+{
+    // chordBox keeps the last progression used
+    setMapping (Number (mappingBox.value === chordsValue ? chordBox.value : mappingBox.value));
 });
+
+chordBox.addEventListener ('change', () => setMapping (Number (chordBox.value)));
 
 splitButton.addEventListener ('click', () =>
 {

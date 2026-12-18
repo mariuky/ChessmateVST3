@@ -133,8 +133,8 @@ describe('scales', () => {
 
 describe('mappings', () => {
   it('exposes names and ranges', () => {
-    expect(mappings.numMappings).toBe(12);
-    expect(mappings.names().length).toBe(12);
+    expect(mappings.numMappings).toBe(20);
+    expect(mappings.names().length).toBe(20);
     expect(mappings.names()[0]).toBe('Normal');
     expect(mappings.names()[11]).toBe('Material');
   });
@@ -156,6 +156,11 @@ describe('mappings', () => {
     expect(mappings.degreeForSquare(mappings.Mapping.chordsPop, 0, 'P', 0)).toBe(0);
     expect(mappings.degreeForSquare(mappings.Mapping.chordsPop, 0, 'P', 1)).toBe(-3);
     expect(mappings.degreeForSquare(mappings.Mapping.chordsPop, 0, 'P', 3)).toBe(3);
+    expect(mappings.chordProgressions.length).toBe(10);
+    for (const { mapping, roots } of mappings.chordProgressions) { // roots match the name
+      const steps = mappings.names()[mapping].replace('Chords ', '').split('-').map(Number);
+      steps.forEach((step, i) => expect(((roots[i] % 7) + 7) % 7).toBe(step - 1));
+    }
     expect(mappings.degreeForSquare(mappings.Mapping.pieceRegister, 0, 'P')).toBe(0);
     expect(mappings.degreeForSquare(mappings.Mapping.pieceRegister, 0, 'N')).toBe(7);
     expect(mappings.degreeForSquare(mappings.Mapping.pieceRegister, 0, 'K')).toBe(14);

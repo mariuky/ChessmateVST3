@@ -773,6 +773,19 @@ button:focus-visible {
   flex: none;
 }
 
+.mapping-box.with-chords {
+  width: 84px;
+}
+
+.chord-box {
+  width: 86px;
+  flex: none;
+}
+
+.chord-box[hidden] {
+  display: none;
+}
+
 .split-btn {
   flex: 1;
   min-width: 0;
@@ -1197,9 +1210,16 @@ button:focus-visible {
     flex: 0 0 auto;
   }
 
-  .mapping-box {
+  .mapping-box,
+  .mapping-box.with-chords {
     width: auto;
     flex: 1 1 150px;
+  }
+
+  .mapping-box.with-chords,
+  .chord-box {
+    width: auto;
+    flex: 1 1 100px;
   }
 
   .split-btn {

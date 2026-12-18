@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include <algorithm>
 #include <array>
 #include <vector>
 #include "Chess/ChessGame.h"
@@ -25,13 +26,24 @@ enum Mapping
     pieceRegister,  // la casilla da la nota y la pieza la octava
     hilbert,        // orden de una curva de Hilbert: casillas vecinas = grados vecinos
     material,       // Normal, y el modo se aclara u oscurece según el balance de material
+    // Más progresiones de acordes. Van al final para no cambiar el número de los modos ya guardados en proyectos y presets
+    chordsRock,       // 1-4-5-4
+    chordsFifties,    // 1-6-4-5
+    chordsAnthem,     // 1-4-6-5
+    chordsAndalusian, // 1-7-6-5
+    chordsTurnaround, // 1-6-2-5
+    chordsRising,     // 1-3-4-5
+    chordsDreamy,     // 1-3-6-4
+    chordsModal,      // 1-7-4-1
     numMappings
 };
 
 inline juce::StringArray names()
 {
     return { "Normal", "Flip sides", "Smooth", "Thirds", "Fourths", "Square colour",
-             "Chords 1-5-6-4", "Chords 2-5-1", "Motion", "Piece register", "Hilbert curve", "Material" };
+             "Chords 1-5-6-4", "Chords 2-5-1", "Motion", "Piece register", "Hilbert curve", "Material",
+             "Chords 1-4-5-4", "Chords 1-6-4-5", "Chords 1-4-6-5", "Chords 1-7-6-5",
+             "Chords 1-6-2-5", "Chords 1-3-4-5", "Chords 1-3-6-4", "Chords 1-7-4-1" };
 }
 
 inline juce::String description (int m)
@@ -50,6 +62,14 @@ inline juce::String description (int m)
         case pieceRegister: return "The square chooses the note, the piece chooses the octave: pawns low, minor pieces and rooks middle, queen and king high";
         case hilbert:       return "Squares follow a Hilbert curve: neighbouring squares play neighbouring notes";
         case material:      return "Normal notes; the mode gets brighter when White is ahead in material and darker when Black is (Greek modes)";
+        case chordsRock:        return "Only chord tones. The chord changes on every pattern cycle: 1-4-5-4 (classic rock)";
+        case chordsFifties:     return "Only chord tones. The chord changes on every pattern cycle: 1-6-4-5 (fifties ballad)";
+        case chordsAnthem:      return "Only chord tones. The chord changes on every pattern cycle: 1-4-6-5 (anthem)";
+        case chordsAndalusian:  return "Only chord tones. The chord changes on every pattern cycle: 1-7-6-5 (Andalusian descent, best in minor modes)";
+        case chordsTurnaround:  return "Only chord tones. The chord changes on every pattern cycle: 1-6-2-5 (jazz turnaround)";
+        case chordsRising:      return "Only chord tones. The chord changes on every pattern cycle: 1-3-4-5 (always climbing)";
+        case chordsDreamy:      return "Only chord tones. The chord changes on every pattern cycle: 1-3-6-4 (dreamy, melancholic)";
+        case chordsModal:       return "Only chord tones. The chord changes on every pattern cycle: 1-7-4-1 (modal rock, best in Mixolydian)";
         default:            return {};
     }
 }
@@ -105,12 +125,41 @@ inline int pieceRegisterOctave (char piece) noexcept
 }
 
 // Raíces de las progresiones (en grados; algunas una octava abajo para no subir demasiado)
+struct ChordProgression
+{
+    int mapping;
+    std::array<int, 4> roots;
+};
+
+// En el orden del submenú Chords
+inline constexpr std::array<ChordProgression, 10> chordProgressions
+{{
+    { chordsPop,        { 0, -3, -2, 3 } },   // 1 5 6 4
+    { chordsJazz,       { 1, -3, 0, 0 } },    // 2 5 1 1
+    { chordsRock,       { 0, 3, -3, 3 } },   // 1 4 5 4
+    { chordsFifties,    { 0, -2, -4, -3 } }, // 1 6 4 5
+    { chordsAnthem,     { 0, -4, -2, -3 } }, // 1 4 6 5
+    { chordsAndalusian, { 0, -1, -2, -3 } }, // 1 7 6 5
+    { chordsTurnaround, { 0, -2, 1, -3 } },  // 1 6 2 5
+    { chordsRising,     { 0, 2, 3, 4 } },    // 1 3 4 5
+    { chordsDreamy,     { 0, 2, -2, -4 } },  // 1 3 6 4
+    { chordsModal,      { 0, -1, -4, 0 } },  // 1 7 4 1
+}};
+
+inline const ChordProgression* findChordProgression (int m) noexcept
+{
+    for (const auto& p : chordProgressions)
+        if (p.mapping == m)
+            return &p;
+    return nullptr;
+}
+
+inline bool isChords (int m) noexcept { return findChordProgression (m) != nullptr; }
+
 inline int chordRoot (int m, int chordIndex) noexcept
 {
-    static constexpr int pop[4]  = { 0, -3, -2, 3 }; // 1 5 6 4
-    static constexpr int jazz[4] = { 1, -3, 0, 0 };  // 2 5 1 1
-    const int i = ((chordIndex % 4) + 4) % 4;
-    return m == chordsJazz ? jazz[i] : pop[i];
+    const auto* p = findChordProgression (m);
+    return p != nullptr ? p->roots[(size_t) (((chordIndex % 4) + 4) % 4)] : 0;
 }
 
 // Grado para los modos que dependen solo de la casilla (y de la pieza o del acorde actual)
@@ -118,6 +167,12 @@ inline int degreeForSquare (int m, int square, char piece = 'P', int chordIndex 
 {
     const int f = chess::fileOf (square), r = chess::rankOf (square);
     const int diagonal = f + r;
+
+    if (isChords (m))
+    {
+        const int n = (diagonal * 6 + 7) / 14; // 0..6: tónica, 3ª, 5ª en dos octavas y la doble octava
+        return chordRoot (m, chordIndex) + 2 * (n % 3) + 7 * (n / 3);
+    }
 
     switch (m)
     {
@@ -135,12 +190,6 @@ inline int degreeForSquare (int m, int square, char piece = 'P', int chordIndex 
             const int k = diagonal / 2;
             return passing[k % 4] + 7 * (k / 4);
         }
-        case chordsPop:
-        case chordsJazz:
-        {
-            const int n = (diagonal * 6 + 7) / 14; // 0..6: tónica, 3ª, 5ª en dos octavas y la doble octava
-            return chordRoot (m, chordIndex) + 2 * (n % 3) + 7 * (n / 3);
-        }
         case pieceRegister: return diagonal % 7 + 7 * pieceRegisterOctave (piece);
         case hilbert:
         {
@@ -154,12 +203,16 @@ inline int degreeForSquare (int m, int square, char piece = 'P', int chordIndex 
 // Grados más grave y más agudo posibles (para la etiqueta de rango)
 inline std::pair<int, int> degreeRange (int m) noexcept
 {
+    if (const auto* p = findChordProgression (m))
+    {
+        const auto& r = p->roots;
+        return { *std::min_element (r.begin(), r.end()), *std::max_element (r.begin(), r.end()) + 14 };
+    }
+
     switch (m)
     {
         case thirds:        return { 0, 21 };
         case fourths:       return { -7, 21 };
-        case chordsPop:     return { -3, 17 };
-        case chordsJazz:    return { -3, 15 };
         case pieceRegister: return { 0, 20 };
         default:            return { 0, 14 };
     }

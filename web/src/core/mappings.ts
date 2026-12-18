@@ -5,7 +5,7 @@
 import type { Board, Game } from './chess.ts';
 import { fileOf, rankOf } from './chess.ts';
 
-export const numMappings = 12;
+export const numMappings = 20;
 
 export const Mapping = {
   normal: 0,
@@ -20,11 +20,22 @@ export const Mapping = {
   pieceRegister: 9,
   hilbert: 10,
   material: 11,
+  // More chord progressions, appended so saved states and presets keep their numbers
+  chordsRock: 12,
+  chordsFifties: 13,
+  chordsAnthem: 14,
+  chordsAndalusian: 15,
+  chordsTurnaround: 16,
+  chordsRising: 17,
+  chordsDreamy: 18,
+  chordsModal: 19,
 } as const;
 
 export function names(): string[] {
   return ['Normal', 'Flip sides', 'Smooth', 'Thirds', 'Fourths', 'Square colour',
-    'Chords 1-5-6-4', 'Chords 2-5-1', 'Motion', 'Piece register', 'Hilbert curve', 'Material'];
+    'Chords 1-5-6-4', 'Chords 2-5-1', 'Motion', 'Piece register', 'Hilbert curve', 'Material',
+    'Chords 1-4-5-4', 'Chords 1-6-4-5', 'Chords 1-4-6-5', 'Chords 1-7-6-5',
+    'Chords 1-6-2-5', 'Chords 1-3-4-5', 'Chords 1-3-6-4', 'Chords 1-7-4-1'];
 }
 
 export function description(m: number): string {
@@ -41,6 +52,14 @@ export function description(m: number): string {
     case Mapping.pieceRegister: return 'The square chooses the note, the piece chooses the octave: pawns low, minor pieces and rooks middle, queen and king high';
     case Mapping.hilbert: return 'Squares follow a Hilbert curve: neighbouring squares play neighbouring notes';
     case Mapping.material: return 'Normal notes; the mode gets brighter when White is ahead in material and darker when Black is (Greek modes)';
+    case Mapping.chordsRock: return 'Only chord tones. The chord changes on every pattern cycle: 1-4-5-4 (classic rock)';
+    case Mapping.chordsFifties: return 'Only chord tones. The chord changes on every pattern cycle: 1-6-4-5 (fifties ballad)';
+    case Mapping.chordsAnthem: return 'Only chord tones. The chord changes on every pattern cycle: 1-4-6-5 (anthem)';
+    case Mapping.chordsAndalusian: return 'Only chord tones. The chord changes on every pattern cycle: 1-7-6-5 (Andalusian descent, best in minor modes)';
+    case Mapping.chordsTurnaround: return 'Only chord tones. The chord changes on every pattern cycle: 1-6-2-5 (jazz turnaround)';
+    case Mapping.chordsRising: return 'Only chord tones. The chord changes on every pattern cycle: 1-3-4-5 (always climbing)';
+    case Mapping.chordsDreamy: return 'Only chord tones. The chord changes on every pattern cycle: 1-3-6-4 (dreamy, melancholic)';
+    case Mapping.chordsModal: return 'Only chord tones. The chord changes on every pattern cycle: 1-7-4-1 (modal rock, best in Mixolydian)';
     default: return '';
   }
 }
@@ -89,11 +108,33 @@ function pieceRegisterOctave(piece: string): number {
 }
 
 // Progression roots (in degrees; some one octave down to avoid going too high)
+export interface ChordProgression {
+  mapping: number;
+  roots: readonly [number, number, number, number];
+}
+
+// In the order of the Chords dropdown
+export const chordProgressions: readonly ChordProgression[] = [
+  { mapping: Mapping.chordsPop, roots: [0, -3, -2, 3] }, // 1 5 6 4
+  { mapping: Mapping.chordsJazz, roots: [1, -3, 0, 0] }, // 2 5 1 1
+  { mapping: Mapping.chordsRock, roots: [0, 3, -3, 3] }, // 1 4 5 4
+  { mapping: Mapping.chordsFifties, roots: [0, -2, -4, -3] }, // 1 6 4 5
+  { mapping: Mapping.chordsAnthem, roots: [0, -4, -2, -3] }, // 1 4 6 5
+  { mapping: Mapping.chordsAndalusian, roots: [0, -1, -2, -3] }, // 1 7 6 5
+  { mapping: Mapping.chordsTurnaround, roots: [0, -2, 1, -3] }, // 1 6 2 5
+  { mapping: Mapping.chordsRising, roots: [0, 2, 3, 4] }, // 1 3 4 5
+  { mapping: Mapping.chordsDreamy, roots: [0, 2, -2, -4] }, // 1 3 6 4
+  { mapping: Mapping.chordsModal, roots: [0, -1, -4, 0] }, // 1 7 4 1
+];
+
+function findChordProgression(m: number): ChordProgression | undefined {
+  return chordProgressions.find((p) => p.mapping === m);
+}
+
+export function isChords(m: number): boolean { return findChordProgression(m) !== undefined; }
+
 export function chordRoot(m: number, chordIndex: number): number {
-  const pop = [0, -3, -2, 3]; // 1 5 6 4
-  const jazz = [1, -3, 0, 0]; // 2 5 1 1
-  const i = ((chordIndex % 4) + 4) % 4;
-  return m === Mapping.chordsJazz ? jazz[i] : pop[i];
+  return findChordProgression(m)?.roots[((chordIndex % 4) + 4) % 4] ?? 0;
 }
 
 // Degree for modes that depend only on the square (and piece or current chord)
@@ -101,6 +142,11 @@ export function degreeForSquare(m: number, square: number, piece: string = 'P', 
   const f = fileOf(square);
   const r = rankOf(square);
   const diagonal = f + r;
+
+  if (isChords(m)) {
+    const n = Math.floor((diagonal * 6 + 7) / 14); // 0..6: root, 3rd, 5th across two octaves and double octave
+    return chordRoot(m, chordIndex) + 2 * (n % 3) + 7 * Math.floor(n / 3);
+  }
 
   switch (m) {
     case Mapping.flipSides:
@@ -118,11 +164,6 @@ export function degreeForSquare(m: number, square: number, piece: string = 'P', 
       const k = Math.floor(diagonal / 2);
       return passing[k % 4] + 7 * Math.floor(k / 4);
     }
-    case Mapping.chordsPop:
-    case Mapping.chordsJazz: {
-      const n = Math.floor((diagonal * 6 + 7) / 14); // 0..6: root, 3rd, 5th across two octaves and double octave
-      return chordRoot(m, chordIndex) + 2 * (n % 3) + 7 * Math.floor(n / 3);
-    }
     case Mapping.pieceRegister:
       return (diagonal % 7) + 7 * pieceRegisterOctave(piece);
     case Mapping.hilbert: {
@@ -136,11 +177,12 @@ export function degreeForSquare(m: number, square: number, piece: string = 'P', 
 
 // Lowest and highest possible degrees (for range label)
 export function degreeRange(m: number): [number, number] {
+  const chords = findChordProgression(m);
+  if (chords !== undefined) return [Math.min(...chords.roots), Math.max(...chords.roots) + 14];
+
   switch (m) {
     case Mapping.thirds: return [0, 21];
     case Mapping.fourths: return [-7, 21];
-    case Mapping.chordsPop: return [-3, 17];
-    case Mapping.chordsJazz: return [-3, 15];
     case Mapping.pieceRegister: return [0, 20];
     default: return [0, 14];
   }

@@ -232,11 +232,27 @@ ChessmateAudioProcessorEditor::ChessmateAudioProcessorEditor (ChessmateAudioProc
     optionsHeading.setText ("OPTIONS", juce::dontSendNotification);
 
     // Modo de distribución de las notas en el tablero (Flip sides es uno de ellos)
-    mappingBox.addItemList (mappings::names(), 1);
-    mappingBox.onChange = [this] { mappingBox.setTooltip ("Note mapping: " + mappings::description (mappingBox.getSelectedItemIndex())); };
+    // Las progresiones de acordes van juntas en el submenú Chords. Id de cada opción = modo + 1
+    const auto mappingNames = mappings::names();
+    juce::PopupMenu chordsMenu;
+    for (const auto& progression : mappings::chordProgressions)
+        chordsMenu.addItem (progression.mapping + 1, mappingNames[progression.mapping]);
+    for (int m = 0; m < mappings::numMappings; ++m)
+    {
+        if (! mappings::isChords (m))
+            mappingBox.addItem (mappingNames[m], m + 1);
+        else if (m == mappings::chordsPop)
+            mappingBox.getRootMenu()->addSubMenu ("Chords", chordsMenu);
+    }
     addAndMakeVisible (mappingBox);
-    mappingAttachment = std::make_unique<ComboAttachment> (p.apvts, "mapping", mappingBox);
-    mappingBox.onChange();
+    mappingAttachment = std::make_unique<juce::ParameterAttachment> (*p.apvts.getParameter ("mapping"), [this] (float value)
+    {
+        const int m = juce::roundToInt (value);
+        mappingBox.setSelectedId (m + 1, juce::dontSendNotification);
+        mappingBox.setTooltip ("Note mapping: " + mappings::description (m));
+    });
+    mappingBox.onChange = [this] { mappingAttachment->setValueAsCompleteGesture ((float) (mappingBox.getSelectedId() - 1)); };
+    mappingAttachment->sendInitialUpdate();
 
     splitButton.setTooltip ("Each piece on its own MIDI channel: pawns CH1, rooks CH2, knights CH3, bishops CH4, queen CH5, king CH6");
     splitButton.setClickingTogglesState (true);

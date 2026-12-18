@@ -19,7 +19,7 @@ Chessmate turns a chess game into a MIDI melody. Every move (White's and Black's
 • Thirds: files go up one degree, ranks go up a third. Pawn pushes and rook lifts play arpeggios. Range: three octaves.
 • Fourths: files go up one degree, ranks go up a fourth, like an isomorphic pad layout. Wide, open lines starting an octave lower.
 • Square colour: light squares play chord tones (1, 3, 5), dark squares play passing tones (2, 4, 6, 7). Each bishop stays on its colour: one always sounds stable, the other tense.
-• Chords 1-5-6-4 / Chords 2-5-1: only the notes of the current chord are played. The chord changes on every pattern cycle (16 steps) and the progression starts again when you press play.
+• Chords (submenu): only the notes of the current chord are played. Ten progressions: 1-5-6-4, 2-5-1, 1-4-5-4, 1-6-4-5, 1-4-6-5, 1-7-6-5, 1-6-2-5, 1-3-4-5, 1-3-6-4 and 1-7-4-1. The numbers are the degrees of the scale where each chord starts. The chord changes on every pattern cycle (16 steps) and the progression starts again when you press play.
 • Motion: the melody follows the piece. Moving forward goes up and moving back goes down, from each side's point of view; sideways moves add steps. It bounces back at the edges of the range.
 • Piece register: the square chooses the note name and the piece the octave: pawns low; knights, bishops and rooks in the middle; queen and king high.
 • Hilbert curve: the squares are ordered along a Hilbert curve, so neighbouring squares play neighbouring notes.

@@ -101,7 +101,8 @@ private:
     DragMidiComponent dragMidi;
 
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-    std::unique_ptr<ComboAttachment> modeAttachment, speedAttachment, startAttachment, mappingAttachment;
+    std::unique_ptr<ComboAttachment> modeAttachment, speedAttachment, startAttachment;
+    std::unique_ptr<juce::ParameterAttachment> mappingAttachment; // por id: el orden del menú no es el del parámetro
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> tripletAttachment, splitAttachment;
     juce::TooltipWindow tooltipWindow { this, 500 };
 

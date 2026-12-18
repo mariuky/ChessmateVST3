@@ -344,6 +344,17 @@ void testMappings (ChessmateAudioProcessor& proc)
 
     check (degreeForSquare (chordsPop, 0, 'P', 0) == 0 && degreeForSquare (chordsPop, 0, 'P', 1) == -3
            && degreeForSquare (chordsPop, 0, 'P', 3) == 3, "Chords 1-5-6-4: raices por vuelta");
+    check (chordRoot (chordsAndalusian, 0) == 0 && chordRoot (chordsAndalusian, 3) == -3 && chordRoot (chordsModal, 2) == -4,
+           "Chords nuevos: raices por vuelta");
+    bool rootsOk = true; // las raices coinciden con el nombre del modo
+    for (const auto& p : chordProgressions)
+    {
+        const auto steps = juce::StringArray::fromTokens (names()[p.mapping].fromFirstOccurrenceOf (" ", false, false), "-", "");
+        for (int i = 0; i < steps.size(); ++i)
+            rootsOk = rootsOk && ((p.roots[(size_t) i] % 7) + 7) % 7 == steps[i].getIntValue() - 1;
+    }
+    check (rootsOk, "Chords: raices iguales al nombre");
+    check (names().size() == numMappings && (int) chordsPop == 6 && (int) material == 11, "Los modos antiguos conservan su numero");
     check (degreeForSquare (pieceRegister, 0, 'P') == 0 && degreeForSquare (pieceRegister, 0, 'N') == 7
            && degreeForSquare (pieceRegister, 0, 'K') == 14, "Piece register: octava segun la pieza");
     check (modeFor (material, 0, 1) == 3 && modeFor (material, 0, -2) == 1 && modeFor (material, 8, 2) == 8,
@@ -405,7 +416,37 @@ void testMappings (ChessmateAudioProcessor& proc)
                 ons += e->message.isNoteOn() ? 1 : 0;
         check (ons == (int) proc.getGame()->plies.size(), "Exporta con " + names()[m]);
     }
-    mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) thirds));
+
+    // Desplegable: con el submenu Chords, el orden del menu no es el del parametro
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
+        juce::ComboBox* box = nullptr;
+        for (auto* child : editor->getChildren())
+            if (auto* c = dynamic_cast<juce::ComboBox*> (child))
+                if (c->getTooltip().startsWith ("Note mapping"))
+                    box = c;
+        bool menuOk = box != nullptr && box->getNumItems() == numMappings;
+        for (int m = 0; menuOk && m < numMappings; ++m)
+        {
+            mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) m)); // parametro -> menu
+            menuOk = box->getText() == names()[m];
+            const int other = (m + 7) % numMappings; // menu -> parametro
+            box->setSelectedId (other + 1, juce::sendNotificationSync);
+            menuOk = menuOk && proc.getMapping() == other;
+        }
+        check (menuOk, "Desplegable de modos y parametro sincronizados");
+
+        int submenus = 0, chordItems = 0;
+        if (box != nullptr)
+            for (juce::PopupMenu::MenuItemIterator it (*box->getRootMenu()); it.next();)
+                if (it.getItem().subMenu != nullptr)
+                {
+                    ++submenus;
+                    chordItems = it.getItem().text == "Chords" ? it.getItem().subMenu->getNumItems() : 0;
+                }
+        check (submenus == 1 && chordItems == 10, "Submenu Chords con 10 progresiones");
+    }
+    mapping->setValueNotifyingHost (mapping->convertTo0to1 ((float) chordsAndalusian));
 }
 
 void snapshot (ChessmateAudioProcessor& proc, const juce::File& out)

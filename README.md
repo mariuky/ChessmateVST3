@@ -15,12 +15,12 @@
 - **Resume or restart.** Press play and the game continues from the move where it stopped, wherever the playhead is, so you can bring it in halfway through a song. The **Restart** button (circular arrows) takes it back to the first move. When the game ends, the plugin stops sending MIDI.
 - **Resizable window.** The whole interface scales, and the size is saved with your project.
 - **Live board view.** The current move is shown on the board and highlighted in the PGN text. The **Notes** button shows the note each square plays.
-- **12 note mappings.** Choose how the squares turn into notes:
+- **20 note mappings.** Choose how the squares turn into notes:
   - **Normal** and **Flip sides** (read from Black's side).
   - **Smooth**: the nearest octave, so there are no big leaps.
   - **Thirds** and **Fourths**: grid layouts where pawn pushes play arpeggios.
   - **Square colour**: light squares are chord tones, dark squares are passing tones.
-  - **Chords 1-5-6-4** and **Chords 2-5-1**: only chord tones, with the chord changing every pattern cycle.
+  - **Chords**: only chord tones, with the chord changing every pattern cycle. Ten progressions in their own submenu: 1-5-6-4, 2-5-1, 1-4-5-4, 1-6-4-5, 1-4-6-5, 1-7-6-5, 1-6-2-5, 1-3-4-5, 1-3-6-4, 1-7-4-1.
   - **Motion**: moving forward goes up, moving back goes down.
   - **Piece register**: each piece type plays in its own octave.
   - **Hilbert curve**: neighbouring squares play neighbouring notes.
